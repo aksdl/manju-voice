@@ -6,3 +6,21 @@ body {
   color: #111111;
   font-size: 18px;
 }
+
+/* Doctor report: one A4 page, white background, black text, no buttons (buttons use print:hidden). */
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt;
+  }
+  * {
+    color: #000000 !important;
+  }
+}

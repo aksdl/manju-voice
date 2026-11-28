@@ -80,12 +80,16 @@ export function markThermometerTipDone(): void {
   write(KEYS.thermometerTipDone, true);
 }
 
-/** Today's date as YYYY-MM-DD in the phone's local time zone. */
-export function todayKey(): string {
-  const d = new Date();
+/** A date as YYYY-MM-DD in the phone's local time zone. */
+export function dayKey(d: Date): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** Today's date as YYYY-MM-DD in the phone's local time zone. */
+export function todayKey(): string {
+  return dayKey(new Date());
 }
 
 /** True the first time it is called on a given day; records that the daily question was asked. */
@@ -105,6 +109,7 @@ export type CheckIn = {
   at: string; // ISO date and time it was saved
   transcript: string; // what she said, as recognised
   entry: ParsedEntry;
+  demo?: boolean; // made by "Try the demo" / "Load demo data"; the report then says DEMO DATA
 };
 
 export function loadCheckIns(): CheckIn[] {
@@ -164,6 +169,13 @@ export function logCallTap(from: CallLog["from"], warningId: string | null = nul
       loadWarnings().map((w) => (w.id === warningId ? { ...w, callTappedAt: [...(w.callTappedAt ?? []), at] } : w)),
     );
   }
+}
+
+/** Wipe all check-ins, warnings and Call taps and put these in their place (demo data). */
+export function replaceRecords(records: { checkIns: CheckIn[]; warnings: WarningLog[]; calls: CallLog[] }): void {
+  write(KEYS.checkIns, records.checkIns);
+  write(KEYS.warnings, records.warnings);
+  write(KEYS.calls, records.calls);
 }
 
 // ---------- Death rule (section 9): stop all prompts and daily questions ----------

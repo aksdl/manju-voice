@@ -50,7 +50,7 @@ export const enReadbackLabels = {
 } as const;
 
 // English for the screen labels: shown as hints under the Hindi in `hiUi` (hi.ts),
-// plus a few English-only lines (demo hint for judges, hints toggle, build-step note).
+// plus a few English-only lines (demo hint for judges, hints toggle, demo-loaded note, report buttons).
 export const ui = {
   setupTitle: "Set up MANJU",
   setupSubtitle: "One time only. A family member can help fill this in.",
@@ -68,7 +68,8 @@ export const ui = {
   required: "Please fill in this field.",
   reportButton: "Report for doctor",
   loadDemoButton: "Load demo data",
-  comingLater: "Coming in a later build step",
+  demoLoaded: "Demo data loaded: 21 days. Tap “Report for doctor” to see it.",
+  printButton: "Print / Save as PDF",
   englishHints: "English hints",
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
   back: "Back",

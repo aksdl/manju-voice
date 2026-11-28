@@ -1,0 +1,139 @@
+// Doctor report data (CLAUDE.md section 10): counts only — no grades, scores, interpretation or advice.
+//
+// Imports use the ".ts" extension so the Node test runner can load this file directly.
+
+import type { SymptomName } from "./parser/types";
+import type { WarningReason } from "./rules";
+import { dayKey, type CheckIn, type WarningLog } from "./storage.ts";
+
+export type ReportSymptom = Exclude<SymptomName, "other">;
+
+// English names for the doctor. Order = order in the summary and the table.
+export const REPORT_LABELS: Record<ReportSymptom, string> = {
+  vomiting: "Vomiting",
+  eating: "Poor eating",
+  fever: "Fever",
+  weakness: "Weakness",
+  pain: "Pain",
+  sleep: "Poor sleep",
+  mouth_sores: "Mouth sores",
+  diarrhoea: "Diarrhoea",
+  breathlessness: "Breathlessness",
+  bleeding: "Bleeding",
+  confusion: "Confusion / drowsiness",
+};
+const ORDER = Object.keys(REPORT_LABELS) as ReportSymptom[];
+
+export type DayRow = {
+  day: string; // YYYY-MM-DD
+  checkedIn: boolean;
+  symptoms: Partial<Record<ReportSymptom, { count: number | null }>>; // count = highest said that day
+  maxTempF: number | null;
+  missedDoses: number;
+};
+
+export type Report = {
+  firstDay: string | null;
+  lastDay: string | null;
+  rangeDays: number; // calendar days from first to last check-in
+  checkInDays: number; // days with at least one check-in
+  columns: ReportSymptom[]; // symptoms reported at least once
+  rows: DayRow[]; // every calendar day in the range, so gaps are visible
+  summary: string[];
+  missedDoses: { at: string; reason: string | null }[];
+  warnings: { at: string; reasons: string[]; callTappedAt: string[] }[];
+  isDemo: boolean;
+};
+
+const maxOrNull = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+/** "2026-11-28" → a local Date at midnight. */
+export function fromDayKey(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function warningReasonText(r: WarningReason): string {
+  switch (r.kind) {
+    case "fever":
+      return `Fever ${r.temperatureF}°F`;
+    case "symptom":
+      return REPORT_LABELS[r.name as ReportSymptom] ?? r.name;
+    case "diarrhoea":
+      return `Diarrhoea, since: “${r.since}”`;
+  }
+}
+
+export function buildReport(checkIns: CheckIn[], warnings: WarningLog[]): Report {
+  const sorted = [...checkIns].sort((a, b) => a.at.localeCompare(b.at));
+
+  // One row per day that has check-ins.
+  const byDay = new Map<string, DayRow>();
+  for (const c of sorted) {
+    const day = dayKey(new Date(c.at));
+    const row = byDay.get(day) ?? { day, checkedIn: true, symptoms: {}, maxTempF: null, missedDoses: 0 };
+    for (const s of c.entry.symptoms) {
+      if (s.name === "other") continue;
+      const prev = row.symptoms[s.name];
+      row.symptoms[s.name] = { count: maxOrNull(prev?.count ?? null, s.count) };
+    }
+    if (c.entry.temperatureF !== null) {
+      row.maxTempF = maxOrNull(row.maxTempF, c.entry.temperatureF);
+      row.symptoms.fever ??= { count: null }; // a temperature reading counts as a fever day
+    }
+    row.missedDoses += c.entry.medicines.filter((m) => !m.taken).length;
+    byDay.set(day, row);
+  }
+
+  // Fill every calendar day from first to last, so days without a check-in show up.
+  const days = [...byDay.keys()];
+  const firstDay = days[0] ?? null;
+  const lastDay = days[days.length - 1] ?? null;
+  const rows: DayRow[] = [];
+  if (firstDay && lastDay) {
+    for (let d = fromDayKey(firstDay); dayKey(d) <= lastDay; d.setDate(d.getDate() + 1)) {
+      const key = dayKey(d);
+      rows.push(byDay.get(key) ?? { day: key, checkedIn: false, symptoms: {}, maxTempF: null, missedDoses: 0 });
+    }
+  }
+  const checkInDays = byDay.size;
+
+  // Summary: for each symptom, days out of the days with a check-in, and the highest count.
+  const ofDays = (n: number) => `${n} of ${checkInDays} day${checkInDays === 1 ? "" : "s"}`;
+  const columns: ReportSymptom[] = [];
+  const summary: string[] = [];
+  for (const name of ORDER) {
+    const withIt = rows.filter((r) => r.symptoms[name]);
+    if (withIt.length === 0) continue;
+    columns.push(name);
+    let line = `${REPORT_LABELS[name]}: ${ofDays(withIt.length)}`;
+    if (name === "fever") {
+      const highest = withIt.reduce<number | null>((m, r) => maxOrNull(m, r.maxTempF), null);
+      if (highest !== null) line += `, highest ${highest}°F`;
+    } else {
+      const most = withIt.reduce<number | null>((m, r) => maxOrNull(m, r.symptoms[name]!.count), null);
+      if (most !== null) line += `, up to ${most} time${most === 1 ? "" : "s"} a day`;
+    }
+    summary.push(line);
+  }
+
+  const missedDoses = sorted.flatMap((c) =>
+    c.entry.medicines.filter((m) => !m.taken).map((m) => ({ at: c.at, reason: m.reason })),
+  );
+  if (missedDoses.length > 0) summary.push(`Missed doses: ${missedDoses.length}`);
+
+  return {
+    firstDay,
+    lastDay,
+    rangeDays: rows.length,
+    checkInDays,
+    columns,
+    rows,
+    summary,
+    missedDoses,
+    warnings: [...warnings]
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((w) => ({ at: w.at, reasons: w.reasons.map(warningReasonText), callTappedAt: w.callTappedAt ?? [] })),
+    isDemo: sorted.some((c) => c.demo === true),
+  };
+}

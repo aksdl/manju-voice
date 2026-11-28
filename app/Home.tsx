@@ -7,6 +7,7 @@
 // Nothing is saved until she confirms. The death rule hands over to page.tsx (Sorry screen).
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { fill, hi, hiUi } from "@/lib/strings/hi";
 import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
@@ -22,6 +23,7 @@ import {
 import { speak, startListening, stopSpeaking, sttSupported } from "@/lib/speech";
 import { parseKeywords, parseYesNo } from "@/lib/parser/keywords";
 import { checkWarnings, type WarningReason } from "@/lib/rules";
+import { loadDemoData } from "@/lib/demo";
 import {
   newDraft,
   nextQuestion,
@@ -84,6 +86,7 @@ export default function Home({
   const [asking, setAsking] = useState<Asking | null>(null);
   const [askedWhatIsWrong, setAskedWhatIsWrong] = useState(false);
   const [warning, setWarning] = useState<ShownWarning | null>(null);
+  const [demoLoaded, setDemoLoaded] = useState(false);
 
   const listener = useRef<{ stop: () => void } | null>(null);
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
@@ -332,7 +335,13 @@ export default function Home({
     setPhase("home");
   };
 
+  const loadDemo = () => {
+    loadDemoData(profile.patientTerm); // wipes her entries and fills 21 demo days
+    setDemoLoaded(true);
+  };
+
   const toggleMic = () => {
+    setDemoLoaded(false);
     if (listening === "checkin") {
       listener.current?.stop(); // second tap: stop and keep what was heard
       return;
@@ -536,16 +545,27 @@ export default function Home({
 
       {phase === "home" ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {/* Wired up in session 5 (report + demo data). */}
-          <button type="button" disabled className="min-h-16 rounded-xl border-2 border-gray-300 px-4 text-xl text-gray-500">
-            <HindiLine hi={hiUi.reportButton} en={ui.reportButton} hints={hints} hintClassName="text-gray-500" />
-            <span className="block text-sm">{ui.comingLater}</span>
-          </button>
-          <button type="button" disabled className="min-h-16 rounded-xl border-2 border-gray-300 px-4 text-xl text-gray-500">
-            <HindiLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} hints={hints} hintClassName="text-gray-500" />
-            <span className="block text-sm">{ui.comingLater}</span>
+          <Link
+            href="/report"
+            onClick={() => stopSpeaking()}
+            className="flex min-h-16 items-center justify-center rounded-xl border-2 border-blue-800 px-4 text-center text-xl font-semibold text-blue-900"
+          >
+            <HindiLine hi={hiUi.reportButton} en={ui.reportButton} hints={hints} />
+          </Link>
+          <button
+            type="button"
+            onClick={loadDemo}
+            className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-xl font-semibold text-gray-800"
+          >
+            <HindiLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} hints={hints} />
           </button>
         </div>
+      ) : null}
+
+      {phase === "home" && demoLoaded ? (
+        <p lang="en" className="text-center text-base text-gray-700" role="status">
+          {ui.demoLoaded}
+        </p>
       ) : null}
 
       <footer className="mt-auto pt-4 text-center">

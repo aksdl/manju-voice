@@ -1,0 +1,99 @@
+// Demo data + report summary tests. Run: npm test
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildDemoData, DEMO_DAYS } from "./demo.ts";
+import { buildReport } from "./report.ts";
+import { dayKey } from "./storage.ts";
+
+const NOW = new Date(2026, 10, 28, 21, 0); // 28 Nov 2026, 9 pm local time
+const demo = buildDemoData("अम्मा", NOW);
+const report = buildReport(demo.checkIns, demo.warnings);
+
+test("demo: 21 days ending today, every day has an entry, all marked demo", () => {
+  assert.equal(report.rangeDays, DEMO_DAYS);
+  assert.equal(report.checkInDays, DEMO_DAYS);
+  assert.equal(report.lastDay, "2026-11-28");
+  assert.equal(report.firstDay, "2026-11-08");
+  assert.ok(report.rows.every((r) => r.checkedIn));
+  assert.ok(demo.checkIns.every((c) => c.demo === true && !c.entry.unclear));
+  assert.equal(report.isDemo, true);
+});
+
+test("demo: days 2–5 vomiting 3 times and poor eating", () => {
+  for (const row of report.rows.slice(1, 5)) {
+    assert.deepEqual(row.symptoms.vomiting, { count: 3 });
+    assert.ok(row.symptoms.eating);
+  }
+});
+
+test("demo: day 6 fever 101.2 → one warning, Call tapped", () => {
+  assert.equal(report.rows[5].maxTempF, 101.2);
+  assert.equal(demo.warnings.length, 1);
+  assert.deepEqual(demo.warnings[0].reasons, [{ kind: "fever", temperatureF: 101.2 }]);
+  assert.equal(demo.warnings[0].callTappedAt.length, 1);
+  assert.equal(demo.calls.length, 1);
+});
+
+test("demo: missed doses only on days 8–14, with her reasons", () => {
+  const days = report.rows.map((r, i) => (r.missedDoses > 0 ? i + 1 : null)).filter((d) => d !== null);
+  assert.deepEqual(days, [8, 9, 10, 11, 12, 14]);
+  assert.deepEqual(
+    report.missedDoses.map((m) => m.reason),
+    [
+      "अम्मा ने मना कर दिया, जी मचला रहा था",
+      "भूल गई",
+      "जी मचला रहा था",
+      "अम्मा ने मना कर दिया, जी मचला रहा था",
+      "भूल गई",
+      "जी मचला रहा था",
+    ],
+  );
+});
+
+test("demo: uses what she calls the patient", () => {
+  const papa = buildDemoData("पापा", NOW);
+  assert.ok(papa.checkIns.some((c) => c.transcript.includes("पापा ने मना कर दिया")));
+  assert.ok(papa.checkIns.every((c) => !c.transcript.includes("{p}")));
+});
+
+test("demo: today's entry is never in the future", () => {
+  const morning = new Date(2026, 10, 28, 7, 15);
+  const last = buildDemoData("अम्मा", morning).checkIns.at(-1)!;
+  assert.ok(new Date(last.at) <= morning);
+  assert.equal(dayKey(new Date(last.at)), "2026-11-28");
+});
+
+test("report summary: counts only, as in the spec", () => {
+  assert.deepEqual(report.summary, [
+    "Vomiting: 4 of 21 days, up to 3 times a day",
+    "Poor eating: 9 of 21 days",
+    "Fever: 1 of 21 days, highest 101.2°F",
+    "Weakness: 14 of 21 days",
+    "Pain: 3 of 21 days",
+    "Poor sleep: 1 of 21 days",
+    "Missed doses: 6",
+  ]);
+});
+
+test("report: warnings list says whether Call was tapped", () => {
+  assert.equal(report.warnings.length, 1);
+  assert.deepEqual(report.warnings[0].reasons, ["Fever 101.2°F"]);
+  assert.equal(report.warnings[0].callTappedAt.length, 1);
+});
+
+test("report: a day without a check-in shows as a gap and is not counted", () => {
+  const withGap = demo.checkIns.filter((c) => c.id !== "demo-10");
+  const r = buildReport(withGap, []);
+  assert.equal(r.rangeDays, 21);
+  assert.equal(r.checkInDays, 20);
+  assert.equal(r.rows[9].checkedIn, false);
+  assert.equal(r.summary[0], "Vomiting: 4 of 20 days, up to 3 times a day");
+});
+
+test("report: empty when there are no check-ins", () => {
+  const r = buildReport([], []);
+  assert.equal(r.rows.length, 0);
+  assert.deepEqual(r.summary, []);
+  assert.equal(r.isDemo, false);
+});

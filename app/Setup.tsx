@@ -80,7 +80,7 @@ export default function Setup({
       <section className="rounded-2xl border-2 border-blue-800 bg-blue-50 p-5 text-center">
         <button
           type="button"
-          onClick={() => onDemo(DEMO_PROFILE)}
+          onClick={() => onDemo(DEMO_PROFILE)} // profile + 21 days of demo data + English hints
           className="min-h-20 w-full rounded-xl bg-blue-800 px-6 text-2xl font-bold text-white"
         >
           <span lang="en">{enHints.tryDemo}</span> / <span lang="hi">{hi.tryDemo}</span>

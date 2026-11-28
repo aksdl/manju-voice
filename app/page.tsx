@@ -13,6 +13,7 @@ import {
   saveSettings,
   type Profile,
 } from "@/lib/storage";
+import { loadDemoData } from "@/lib/demo";
 import Setup from "./Setup";
 import Home from "./Home";
 import Sorry from "./Sorry";
@@ -50,7 +51,16 @@ export default function Page() {
 
   if (screen === "loading") return null;
   if (screen === "setup" || !profile) {
-    return <Setup hints={hints} onDone={(p) => finishSetup(p, hints)} onDemo={(p) => finishSetup(p, true)} />;
+    return (
+      <Setup
+        hints={hints}
+        onDone={(p) => finishSetup(p, hints)}
+        onDemo={(p) => {
+          finishSetup(p, true);
+          loadDemoData(p.patientTerm);
+        }}
+      />
+    );
   }
   if (screen === "sorry") {
     return (
