@@ -1,0 +1,43 @@
+// "Help with costs" tests. Run: npm test
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { matchSchemes, parseAnswer } from "./finance.ts";
+
+const ids = (a: Parameters<typeof matchSchemes>[0]) => matchSchemes(a).map((s) => s.id);
+
+test("spoken answers: हाँ / नहीं / पता नहीं ('पता नहीं' is not a no)", () => {
+  assert.equal(parseAnswer("हाँ है"), "yes");
+  assert.equal(parseAnswer("नहीं है"), "no");
+  assert.equal(parseAnswer("पता नहीं"), "unknown");
+  assert.equal(parseAnswer("मुझे नहीं पता"), "unknown");
+  assert.equal(parseAnswer("I don't know"), "unknown");
+  assert.equal(parseAnswer("yes"), "yes");
+  assert.equal(parseAnswer("उल्टी"), null);
+});
+
+test("has an Ayushman card → how to use it; no card → check the list", () => {
+  assert.equal(ids({ card: "yes" })[0], "ayushmanUse");
+  assert.equal(ids({ card: "no" })[0], "ayushmanCheck");
+  assert.equal(ids({ card: "unknown" })[0], "ayushmanCheck");
+});
+
+test("70+ → Vay Vandana card, whatever the income", () => {
+  assert.ok(ids({ age70: "yes", ration: "no", govtJob: "yes" }).includes("vayVandana"));
+  assert.ok(ids({ age70: "unknown" }).includes("vayVandana")); // she may not know the exact age
+  assert.ok(!ids({ age70: "no" }).includes("vayVandana"));
+});
+
+test("Cancer Patient Fund: ration card (or don't know), and no government job", () => {
+  assert.ok(ids({ ration: "yes", govtJob: "no" }).includes("hmcpf"));
+  assert.ok(ids({ ration: "unknown", govtJob: "unknown" }).includes("hmcpf"));
+  assert.ok(!ids({ ration: "yes", govtJob: "yes" }).includes("hmcpf"));
+  assert.ok(!ids({ ration: "no", govtJob: "no" }).includes("hmcpf"));
+});
+
+test("train concession, Jan Aushadhi and the social worker are always shown", () => {
+  for (const a of [{}, { card: "yes" as const, ration: "no" as const, age70: "no" as const, govtJob: "yes" as const }]) {
+    const list = ids(a);
+    for (const id of ["railway", "janAushadhi", "socialWorker"]) assert.ok(list.includes(id), id);
+  }
+});

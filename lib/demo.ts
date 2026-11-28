@@ -11,6 +11,7 @@ import { checkWarnings } from "./rules.ts";
 import {
   clearPatientDied,
   replaceRecords,
+  resetFinance,
   type CallLog,
   type CheckIn,
   type DoctorQuestion,
@@ -107,5 +108,6 @@ export function buildDemoData(
 /** Wipe all entries and save the 21 demo days. Also clears the death rule, so the demo always starts fresh. */
 export function loadDemoData(patientTerm: string): void {
   clearPatientDied();
+  resetFinance();
   replaceRecords(buildDemoData(patientTerm));
 }

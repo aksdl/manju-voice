@@ -28,6 +28,8 @@ const KEYS = {
   calls: "manju.calls",
   patientDied: "manju.patientDied",
   questions: "manju.questions",
+  finance: "manju.finance",
+  financeOfferClosed: "manju.financeOfferClosed",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -228,4 +230,43 @@ export function clearPatientDied(): void {
   } catch {
     // ignore
   }
+}
+
+// ---------- Help with costs (her answers stay on this phone only) ----------
+
+export type FinanceRecord = { at: string; answers: Record<string, "yes" | "no" | "unknown"> };
+
+export function loadFinance(): FinanceRecord | null {
+  const r = read<FinanceRecord | null>(KEYS.finance, null);
+  return r && typeof r === "object" && r.answers ? r : null;
+}
+
+export function saveFinance(answers: FinanceRecord["answers"]): void {
+  write(KEYS.finance, { at: new Date().toISOString(), answers });
+}
+
+export function clearFinance(): void {
+  write(KEYS.finance, null);
+}
+
+/**
+ * From her third day with MANJU, Home offers "help with costs" once (the team's Round-1 "day 3" idea),
+ * until she opens it or taps "बाद में".
+ */
+export function isFinanceOfferDue(now: Date = new Date()): boolean {
+  if (read<boolean>(KEYS.financeOfferClosed, false) || loadFinance()) return false;
+  const first = loadCheckIns().reduce<string | null>((m, c) => (m === null || c.at < m ? c.at : m), null);
+  if (!first) return false;
+  const days = (now.getTime() - new Date(first).getTime()) / 86_400_000;
+  return days >= 2;
+}
+
+export function closeFinanceOffer(): void {
+  write(KEYS.financeOfferClosed, true);
+}
+
+/** Demo data: start the "help with costs" part fresh too. */
+export function resetFinance(): void {
+  write(KEYS.finance, null);
+  write(KEYS.financeOfferClosed, false);
 }

@@ -13,6 +13,8 @@ import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
   addCheckIn,
   addQuestion,
+  closeFinanceOffer,
+  isFinanceOfferDue,
   isThermometerTipDone,
   logCallTap,
   logWarning,
@@ -47,6 +49,7 @@ import {
 } from "@/lib/checkin";
 import type { SymptomName } from "@/lib/parser/types";
 import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
+import { financeUi } from "@/lib/strings/finance";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
@@ -99,6 +102,7 @@ export default function Home({
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
+  const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
   const [question, setQuestionState] = useState<string | null>(null); // her question, waiting for हाँ / नहीं
   const questionRef = useRef<string | null>(null);
   const setQuestion = (q: string | null) => {
@@ -185,6 +189,7 @@ export default function Home({
     if (takeDailyQuestionDue()) lines.push({ hi: dailyQuestion, en: fill(enHints.dailyQuestion, varsEn) });
     lines.push({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
     speak(lines);
+    setFinanceOffer(isFinanceOfferDue());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyQuestion]);
 
@@ -784,8 +789,42 @@ export default function Home({
         <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName="text-white" />
       </a>
 
+      {phase === "home" && financeOffer ? (
+        // From her third day: a gentle, one-time offer (the team's Round-1 "day 3" idea).
+        <section className="rounded-2xl border-2 border-green-700 bg-green-50 p-4">
+          <HindiLine className="text-[20px] font-semibold" hi={financeUi.offer.hi} en={financeUi.offer.en} hints={hints} />
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Link
+              href="/help"
+              onClick={() => stopSpeaking()}
+              className="flex min-h-16 items-center justify-center rounded-xl bg-green-700 px-3 text-center text-xl font-bold text-white"
+            >
+              <HindiLine hi={`₹ ${financeUi.homeButton.hi}`} en={financeUi.homeButton.en} hints={hints} hintClassName="text-white" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                closeFinanceOffer();
+                setFinanceOffer(false);
+              }}
+              className="min-h-16 rounded-xl border-2 border-gray-400 px-3 text-xl font-semibold"
+            >
+              <HindiLine hi={financeUi.later.hi} en={financeUi.later.en} hints={hints} />
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {phase === "home" ? (
-        <div className={`grid grid-cols-1 gap-3 ${profile.isDemo ? "sm:grid-cols-2" : ""}`}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Link
+            href="/help"
+            onClick={() => stopSpeaking()}
+            className="flex min-h-16 items-center justify-center gap-2 rounded-xl border-2 border-green-700 px-4 text-center text-xl font-semibold text-green-900"
+          >
+            <span aria-hidden="true">₹</span>
+            <HindiLine hi={financeUi.homeButton.hi} en={financeUi.homeButton.en} hints={hints} />
+          </Link>
           <Link
             href="/report"
             onClick={() => stopSpeaking()}

@@ -1,0 +1,215 @@
+"use client";
+
+// "पैसों की मदद" — help with treatment costs (the team's Round-1 idea).
+// Four short questions, answered by voice (हाँ / नहीं / पता नहीं) or by tapping, then the schemes she
+// may qualify for: what it gives, what to bring, where to go, and the official source.
+// Information only — never a promise. Her answers stay on this phone.
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { closeFinanceOffer, clearFinance, loadFinance, loadProfile, loadSettings, saveFinance, type Profile } from "@/lib/storage";
+import { financeQuestions, financeUi, type Line, type SchemeCard } from "@/lib/strings/finance";
+import { matchSchemes, parseAnswer, type Answer, type FinanceAnswers } from "@/lib/finance";
+import { fill, hi, hiUi } from "@/lib/strings/hi";
+import { enHints, patientTermEn, ui } from "@/lib/strings/en";
+import { getReplyLang, HINDI } from "@/lib/lang";
+import { speak, startListening, stopSpeaking, sttSupported, type Listener, type Say } from "@/lib/speech";
+import HindiLine from "../HindiLine";
+
+type Step = "loading" | number | "results";
+
+export default function HelpPage() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [hints, setHints] = useState(false);
+  const [step, setStep] = useState<Step>("loading");
+  const [answers, setAnswers] = useState<FinanceAnswers>({});
+  const [listening, setListening] = useState(false);
+  const listener = useRef<Listener | null>(null);
+  const answersRef = useRef<FinanceAnswers>({});
+  const stepRef = useRef<Step>("loading");
+
+  const patient = profile?.patientTerm ?? "";
+  const question = (i: number): Line => {
+    const q = financeQuestions[i].line;
+    return { hi: fill(q.hi, { patient }), en: fill(q.en, { patient: patientTermEn(patient) }) };
+  };
+
+  const stopListening = () => {
+    listener.current?.cancel();
+    listener.current = null;
+    setListening(false);
+  };
+
+  const listen = (i: number) => {
+    stopListening();
+    if (!sttSupported()) return; // the buttons are always there
+    const l = startListening(
+      {
+        onUpdate: () => {},
+        onEnd: ({ text }) => {
+          listener.current = null;
+          setListening(false);
+          if (stepRef.current !== i) return;
+          const a = text ? parseAnswer(text) : null;
+          if (a) answer(i, a); // unclear or silence: she can tap
+        },
+      },
+      // Other languages: Sarvam gives short answers back in English ("I don't know" is understood).
+      { sarvam: getReplyLang() !== HINDI, sttMode: "translate" },
+    );
+    if (l) {
+      listener.current = l;
+      setListening(true);
+    }
+  };
+
+  const ask = (i: number, first = false) => {
+    stepRef.current = i;
+    setStep(i);
+    const lines: Say[] = first ? [financeUi.intro, question(i)] : [question(i)];
+    speak(lines, () => listen(i));
+  };
+
+  const showResults = (a: FinanceAnswers) => {
+    stepRef.current = "results";
+    setStep("results");
+    const schemes = matchSchemes(a);
+    speak([financeUi.results, ...schemes.map((s) => s.title), financeUi.disclaimer]);
+  };
+
+  const answer = (i: number, a: Answer) => {
+    if (stepRef.current !== i) return; // double tap
+    stopListening();
+    const next = { ...answersRef.current, [financeQuestions[i].id]: a };
+    answersRef.current = next;
+    setAnswers(next);
+    if (i + 1 < financeQuestions.length) ask(i + 1);
+    else {
+      saveFinance(next as Record<string, Answer>);
+      showResults(next);
+    }
+  };
+
+  const startAgain = () => {
+    clearFinance();
+    answersRef.current = {};
+    setAnswers({});
+    ask(0, true);
+  };
+
+  const hear = (s: SchemeCard) => {
+    stopListening();
+    const lines: Say[] = [s.title, s.gives, { hi: `${financeUi.where.hi}: ${s.where.hi}`, en: `${financeUi.where.en}: ${s.where.en}` }];
+    if (s.bring) lines.push({ hi: `${financeUi.bring.hi}: ${s.bring.hi}`, en: `${financeUi.bring.en}: ${s.bring.en}` });
+    speak(lines);
+  };
+
+  // localStorage only exists in the browser: start after the first render.
+  useEffect(() => {
+    setProfile(loadProfile());
+    setHints(loadSettings().englishHints);
+    closeFinanceOffer(); // she opened it: Home stops offering
+    const saved = loadFinance();
+    if (saved) {
+      answersRef.current = saved.answers;
+      setAnswers(saved.answers);
+      stepRef.current = "results";
+      setStep("results");
+    } else {
+      ask(0, true);
+    }
+    return () => {
+      listener.current?.cancel();
+      stopSpeaking();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (step === "loading") return null;
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
+      <Link
+        href="/"
+        onClick={() => stopSpeaking()}
+        className="flex min-h-14 w-fit items-center rounded-xl border-2 border-gray-400 px-5 text-xl font-semibold"
+      >
+        <HindiLine hi={`← ${hiUi.back}`} en={ui.back} hints={hints} />
+      </Link>
+
+      <div role="heading" aria-level={1} className="flex items-center gap-3 text-[28px] font-bold">
+        <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-green-700 text-2xl text-white">
+          ₹
+        </span>
+        <HindiLine hi={financeUi.homeButton.hi} en={financeUi.homeButton.en} hints={hints} />
+      </div>
+
+      {typeof step === "number" ? (
+        <section className="flex flex-col gap-5">
+          <p className="text-lg text-gray-600" aria-label={`Question ${step + 1} of ${financeQuestions.length}`}>
+            {step + 1} / {financeQuestions.length}
+          </p>
+          <HindiLine className="text-[26px] font-bold leading-snug" hi={question(step).hi} en={question(step).en} hints={hints} />
+          <div className="grid grid-cols-2 gap-4">
+            <button type="button" onClick={() => answer(step, "yes")} className="min-h-24 rounded-2xl bg-green-800 px-4 text-[30px] font-bold text-white">
+              <HindiLine hi={hi.yes} en={enHints.yes} hints={hints} hintClassName="text-white" />
+            </button>
+            <button type="button" onClick={() => answer(step, "no")} className="min-h-24 rounded-2xl border-4 border-gray-800 bg-white px-4 text-[30px] font-bold">
+              <HindiLine hi={hi.no} en={enHints.no} hints={hints} />
+            </button>
+            <button type="button" onClick={() => answer(step, "unknown")} className="col-span-2 min-h-20 rounded-2xl border-2 border-gray-400 bg-gray-50 px-4 text-[24px] font-semibold">
+              <HindiLine hi={financeUi.dontKnow.hi} en={financeUi.dontKnow.en} hints={hints} />
+            </button>
+          </div>
+          {listening ? (
+            <HindiLine className="text-center text-[22px] font-semibold text-red-800" hi={hi.listening} en={enHints.listening} hints={hints} />
+          ) : null}
+        </section>
+      ) : (
+        <section className="flex flex-col gap-4">
+          <HindiLine className="text-[24px] font-bold leading-snug" hi={financeUi.results.hi} en={financeUi.results.en} hints={hints} />
+          <HindiLine
+            className="rounded-2xl border-2 border-amber-600 bg-amber-50 p-4 text-lg font-semibold"
+            hi={financeUi.disclaimer.hi}
+            en={financeUi.disclaimer.en}
+            hints={hints}
+          />
+          {matchSchemes(answers).map((s) => (
+            <article key={s.id} className="rounded-2xl border-2 border-green-800 p-4">
+              <button type="button" onClick={() => hear(s)} className="flex w-full items-start gap-3 text-left" aria-label={`Listen: ${s.title.en}`}>
+                <span aria-hidden="true" className="mt-1 text-2xl">🔊</span>
+                <HindiLine className="text-[22px] font-bold text-green-900" hi={s.title.hi} en={s.title.en} hints={hints} hintClassName="text-gray-600" />
+              </button>
+              <HindiLine className="mt-2 text-lg" hi={s.gives.hi} en={s.gives.en} hints={hints} />
+              <HindiLine
+                className="mt-2 text-lg"
+                hi={`📍 ${financeUi.where.hi}: ${s.where.hi}`}
+                en={`${financeUi.where.en}: ${s.where.en}`}
+                hints={hints}
+              />
+              {s.bring ? (
+                <HindiLine
+                  className="mt-2 text-lg"
+                  hi={`📄 ${financeUi.bring.hi}: ${s.bring.hi}`}
+                  en={`${financeUi.bring.en}: ${s.bring.en}`}
+                  hints={hints}
+                />
+              ) : null}
+              {s.source ? (
+                <p lang="en" className="mt-2 text-sm text-gray-600">
+                  {financeUi.source.en}:{" "}
+                  <a href={s.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+                    {s.source.name}
+                  </a>
+                </p>
+              ) : null}
+            </article>
+          ))}
+          <button type="button" onClick={startAgain} className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-xl font-semibold">
+            <HindiLine hi={financeUi.again.hi} en={financeUi.again.en} hints={hints} />
+          </button>
+        </section>
+      )}
+    </main>
+  );
+}
