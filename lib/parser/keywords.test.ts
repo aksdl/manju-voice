@@ -139,3 +139,29 @@ test("yes / no in English (Sarvam's English for answers in other languages)", ()
   assert.equal(parseYesNo("No, that's wrong."), "no");
   assert.equal(parseYesNo("That is not right."), "no");
 });
+
+test("'not well' without a named problem → generallyUnwell (MANJU asks what the trouble is)", () => {
+  for (const t of ["आज मम्मी की तबीयत ठीक नहीं है", "मम्मी बीमार है", "तबियत ख़राब है"]) {
+    const e = parseKeywords(t, { patientTerm: "मम्मी" });
+    assert.equal(e.generallyUnwell, true, t);
+    assert.equal(e.noProblem, false, t);
+    assert.equal(e.unclear, false, t);
+  }
+});
+
+test("a good day → noProblem; nice weather is not a good day", () => {
+  for (const t of ["आज मम्मी की तबीयत अच्छी है", "अम्मा ठीक हैं", "she is fine today"]) {
+    const e = parseKeywords(t, { patientTerm: "अम्मा" });
+    assert.equal(e.noProblem, true, t);
+    assert.equal(e.unclear, false, t);
+  }
+  const weather = parseKeywords("आज मौसम अच्छा है");
+  assert.equal(weather.noProblem, false);
+  assert.equal(weather.unclear, true);
+});
+
+test("a named problem wins over 'not well' / 'fine'", () => {
+  const e = parseKeywords("तबीयत ठीक नहीं है, तीन बार उल्टी हुई");
+  assert.equal(e.generallyUnwell, false);
+  assert.deepEqual(e.symptoms.map((s) => s.name), ["vomiting"]);
+});

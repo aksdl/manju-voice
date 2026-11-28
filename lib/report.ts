@@ -30,6 +30,7 @@ export type DayRow = {
   symptoms: Partial<Record<ReportSymptom, { count: number | null }>>; // count = highest said that day
   maxTempF: number | null;
   missedDoses: number;
+  noProblem: boolean; // she said it was a good day ("कोई तकलीफ़ नहीं बताई")
 };
 
 export type Report = {
@@ -71,7 +72,8 @@ export function buildReport(checkIns: CheckIn[], warnings: WarningLog[]): Report
   const byDay = new Map<string, DayRow>();
   for (const c of sorted) {
     const day = dayKey(new Date(c.at));
-    const row = byDay.get(day) ?? { day, checkedIn: true, symptoms: {}, maxTempF: null, missedDoses: 0 };
+    const row = byDay.get(day) ?? { day, checkedIn: true, symptoms: {}, maxTempF: null, missedDoses: 0, noProblem: false };
+    if (c.entry.noProblem) row.noProblem = true;
     for (const s of c.entry.symptoms) {
       if (s.name === "other") continue;
       const prev = row.symptoms[s.name];
@@ -93,7 +95,7 @@ export function buildReport(checkIns: CheckIn[], warnings: WarningLog[]): Report
   if (firstDay && lastDay) {
     for (let d = fromDayKey(firstDay); dayKey(d) <= lastDay; d.setDate(d.getDate() + 1)) {
       const key = dayKey(d);
-      rows.push(byDay.get(key) ?? { day: key, checkedIn: false, symptoms: {}, maxTempF: null, missedDoses: 0 });
+      rows.push(byDay.get(key) ?? { day: key, checkedIn: false, symptoms: {}, maxTempF: null, missedDoses: 0, noProblem: false });
     }
   }
   const checkInDays = byDay.size;
@@ -116,6 +118,12 @@ export function buildReport(checkIns: CheckIn[], warnings: WarningLog[]): Report
     }
     summary.push(line);
   }
+
+  // Days she called good and reported nothing else that day. Counts only, no judgement words.
+  const goodDays = rows.filter(
+    (r) => r.noProblem && Object.keys(r.symptoms).length === 0 && r.missedDoses === 0 && r.maxTempF === null,
+  ).length;
+  if (goodDays > 0) summary.push(`No problems reported: ${ofDays(goodDays)}`);
 
   const missedDoses = sorted.flatMap((c) =>
     c.entry.medicines.filter((m) => !m.taken).map((m) => ({ at: c.at, reason: m.reason })),

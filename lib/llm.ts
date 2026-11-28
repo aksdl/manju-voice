@@ -90,6 +90,8 @@ const LlmEntry = z.object({
     .default([]),
   diarrhoeaSince: z.string().max(100).nullable().default(null),
   diarrhoeaSinceHindi: z.string().max(60).nullable().default(null),
+  generallyUnwell: z.boolean().default(false),
+  noProblem: z.boolean().default(false),
   isQuestion: z.boolean().default(false),
   patientDied: z.boolean().default(false),
 });
@@ -110,6 +112,8 @@ Reply with one JSON object and nothing else:
   "medicines": [{ "taken": false, "reason": her exact words for why, copied from the text, or null }] — only for a dose she says was missed or refused,
   "diarrhoeaSince": her exact words for how long the diarrhoea has lasted (e.g. "कल से"), else null,
   "diarrhoeaSinceHindi": the same duration in simple Hindi words such as "कल से", "परसों से", "आज सुबह से", "दो दिन से", "तीन घंटे से", else null,
+  "generallyUnwell": true only if she says the patient is unwell / not well / sick but names no specific problem,
+  "noProblem": true only if she says the patient is well / fine / better today and names no problem,
   "isQuestion": true only if she asks a question and reports no symptom,
   "patientDied": true only if she clearly says the patient has died
 }
@@ -193,19 +197,31 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
     diarrhoeaSinceHi = null;
   }
 
-  const found = symptoms.length > 0 || temperatureF !== null || medicines.length > 0 || llm.patientDied;
-  if (!found && !keyword.unclear && !keyword.isQuestion) return keyword; // the LLM missed what the keywords found
+  // "other" alone (e.g. "बीमार है" labelled as a vague symptom) is not something to read back or count:
+  // treat it like "not well", so MANJU asks what the trouble is.
+  const named = symptoms.some((s) => s.name !== "other");
+  const found = named || temperatureF !== null || medicines.length > 0 || llm.patientDied;
+  // The LLM found nothing, but the keywords found something specific: use the keywords.
+  const keywordFoundSomething = !keyword.unclear && !keyword.isQuestion && !keyword.generallyUnwell && !keyword.noProblem;
+  if (!found && keywordFoundSomething) return keyword;
 
   const isQuestion = !found && llm.isQuestion;
+  // Nothing specific: "not well" (asks what the trouble is) or a good day (saved as "no problem reported").
+  const vague = !found && !isQuestion;
+  const onlyOther = symptoms.length > 0 && !named;
+  const generallyUnwell = vague && (llm.generallyUnwell || onlyOther || (!!keyword.generallyUnwell && !llm.noProblem));
+  const noProblem = vague && !generallyUnwell && (llm.noProblem || !!keyword.noProblem);
   return {
     symptoms,
     temperatureF,
     medicines,
     diarrhoeaSince,
     diarrhoeaSinceHi,
+    generallyUnwell,
+    noProblem,
     isQuestion,
     patientDied: llm.patientDied,
-    unclear: !found && !isQuestion,
+    unclear: vague && !generallyUnwell && !noProblem,
     source: "llm",
   };
 }

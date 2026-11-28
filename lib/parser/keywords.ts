@@ -201,6 +201,22 @@ const FILLER_WORDS = new Set(["अब", "तो", "जी", "भी", "आज", 
 
 const QUESTION_WORDS = new Set(["क्या", "कैसे", "कब", "कौन", "क्यों", "kya", "kaise"].map(normalize));
 
+// "Not well" without a named problem. Checked before WELL, so "तबीयत ठीक नहीं" is never a good day.
+const UNWELL = phrases([
+  "तबीयत ठीक नहीं", "तबियत ठीक नहीं", "तबीयत अच्छी नहीं", "तबियत अच्छी नहीं", "तबीयत खराब", "तबियत खराब",
+  "ठीक नहीं", "अच्छी नहीं", "अच्छा नहीं", "अच्छे नहीं", "बीमार",
+  "tabiyat kharab", "tabiyat theek nahi", "theek nahi", "not well", "not feeling well", "unwell", "sick",
+]);
+// A good day. Only counts in a sentence about the patient or health (see HEALTH_CONTEXT),
+// so "आज मौसम अच्छा है" (nice weather) is not saved as a good day.
+const WELL = phrases([
+  "ठीक है", "ठीक हैं", "ठीक थी", "ठीक थीं", "ठीक था", "ठीक थे", "अच्छी है", "अच्छी हैं", "अच्छा है", "अच्छे हैं",
+  "बेहतर", "सब ठीक", "theek hai", "achhi hai", "fine", "well", "better", "good",
+]);
+const HEALTH_CONTEXT = new Set(
+  ["तबीयत", "तबियत", "सेहत", "सब", "tabiyat", "health", "she", "he", "mother", "mom", "father", "dad"].map(normalize),
+);
+
 const TIME_WORDS = new Set(
   [
     "कल", "परसों", "सुबह", "रात", "शाम", "दोपहर", "आज", "दिन", "दिनों", "हफ्ते", "हफ्तों", "हफ्ता",
@@ -384,14 +400,23 @@ export function parseKeywords(text: string, options: ParseOptions = {}): ParsedE
   const foundSomething = symptoms.length > 0 || temperatureF !== null || medicines.length > 0 || patientDied;
   const isQuestion = !foundSomething && tokens.length > 0 && QUESTION_WORDS.has(tokens[0].norm);
 
+  // Nothing specific named: "not well" (→ MANJU asks what the trouble is) or a good day (→ saved).
+  const vague = !foundSomething && !isQuestion;
+  const generallyUnwell = vague && findAll(tokens, UNWELL, false).length > 0;
+  const person = options.patientTerm ? normalizeWord(options.patientTerm) : "";
+  const aboutHealth = tokens.some((t) => HEALTH_CONTEXT.has(t.norm) || PERSON_WORDS.has(t.norm) || t.norm === person);
+  const noProblem = vague && !generallyUnwell && aboutHealth && findAll(tokens, WELL, false).length > 0;
+
   return {
     symptoms,
     temperatureF,
     medicines,
     diarrhoeaSince,
+    generallyUnwell,
+    noProblem,
     isQuestion,
     patientDied,
-    unclear: !foundSomething && !isQuestion,
+    unclear: vague && !generallyUnwell && !noProblem,
     source: "keyword",
   };
 }

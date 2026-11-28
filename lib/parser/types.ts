@@ -29,6 +29,10 @@ export type ParsedEntry = {
   // LLM only: the same duration in simple Hindi words, for languages the Hindi rules can't read
   // (e.g. Bengali "গতকাল থেকে" → "कल से"). The fixed rules use it only when they can't read diarrhoeaSince.
   diarrhoeaSinceHi?: string | null;
+  // "Not well" without naming any problem ("आज तबीयत ठीक नहीं है"): MANJU asks what the trouble is. Nothing saved.
+  generallyUnwell?: boolean;
+  // A good day in her words ("आज तबीयत अच्छी है") with no problem named: saved as "no problem reported".
+  noProblem?: boolean;
   isQuestion: boolean;
   patientDied: boolean;
   unclear: boolean;

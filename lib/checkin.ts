@@ -102,6 +102,8 @@ function items(entry: ParsedEntry, L: Labels): string[] {
     if (m.taken) continue;
     out.push(m.reason ? fill(L.missedDose, { reason: m.reason }) : withoutBracket(L.missedDose));
   }
+  // A good day: "कोई तकलीफ़ नहीं बताई" (no problem reported) — never "everything is fine".
+  if (out.length === 0 && entry.noProblem) out.push(L.noProblem);
   return out;
 }
 

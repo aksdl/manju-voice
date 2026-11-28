@@ -34,6 +34,11 @@ export const hi = {
   },
   diarrhoeaSince: "दस्त कब से हो रहे हैं?",
   sorry: "मुझे बहुत दुख है।",
+  // Not in section 7: written by Claude Code, approved by the team (29 Nov 2026).
+  // She says the patient is unwell but names nothing ("आज तबीयत ठीक नहीं है").
+  askWhatsWrong: "{patient} को क्या तकलीफ़ है? जैसे उल्टी, बुखार, दर्द या कमज़ोरी — बताइए, या नीचे बटन दबाइए।",
+  // Heard her, but could not understand (notHeard is only for silence / noise).
+  notUnderstood: "मैं ठीक से समझ नहीं पाई। दोबारा बोलिए, या नीचे बटन दबाइए।",
 } as const;
 
 // Readback item labels (section 7). Used from session 3.
@@ -53,6 +58,7 @@ export const readbackLabels = {
   bleeding: "ख़ून आना",
   confusion: "बहुत नींद या बेहोशी",
   missedDose: "गोली नहीं ली ({reason})",
+  noProblem: "कोई तकलीफ़ नहीं बताई", // a good day; approved by the team (29 Nov 2026)
 } as const;
 
 // Tap-button fallback (section 7). Used from session 6.

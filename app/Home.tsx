@@ -316,17 +316,26 @@ export default function Home({
     }
     if (purpose === "correction") {
       setPhase("readback"); // keep the earlier entry; she can say it again or tap हाँ / नहीं
-      say({ hi: hi.notHeard, en: enHints.notHeard });
+      say({ hi: hi.notUnderstood, en: enHints.notUnderstood });
       return;
     }
     setPhase("home");
     if (entry.isQuestion) {
       say({ hi: hi.dontKnow, en: enHints.dontKnow }); // never name or suggest a medicine
+    } else if (entry.generallyUnwell) {
+      // "आज तबीयत ठीक नहीं है": a real answer, just not specific. Ask what the trouble is,
+      // show the tap buttons, and open the mic for her answer. Nothing is saved yet.
+      setTapFallback(true);
+      const v = { patient: profile.patientTerm };
+      const vEn = { patient: patientTermEn(profile.patientTerm) };
+      say({ hi: fill(hi.askWhatsWrong, v), en: fill(enHints.askWhatsWrong, vEn) }, () => {
+        if (micOk()) listen("checkin");
+      });
     } else {
-      // Unclear: save nothing, ask her to say it again, and show the tap buttons right away.
+      // Heard, but not understood: save nothing, ask her to say it again, show the tap buttons.
       failedOnce();
       setTapFallback(true);
-      say({ hi: hi.notHeard, en: enHints.notHeard });
+      say({ hi: hi.notUnderstood, en: enHints.notUnderstood });
     }
   };
 

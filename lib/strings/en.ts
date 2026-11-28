@@ -28,6 +28,8 @@ export const enHints = {
     "Measure with a thermometer and tell me. If you have no thermometer, ask a neighbour or the ASHA worker to measure. If {patient} feels very hot or is shivering, do not wait: call the hospital now.",
   diarrhoeaSince: "Since when has the diarrhoea been going on?",
   sorry: "I am very sorry.",
+  askWhatsWrong: "What is troubling {patient}? For example vomiting, fever, pain or weakness. Tell me, or tap a button below.",
+  notUnderstood: "I could not understand that well. Please say it again, or tap a button below.",
 } as const;
 
 // English hints for the readback item labels (same keys as readbackLabels in hi.ts).
@@ -47,6 +49,7 @@ export const enReadbackLabels = {
   bleeding: "Bleeding",
   confusion: "Very sleepy or fainting",
   missedDose: "Missed dose ({reason})",
+  noProblem: "No problem reported",
 } as const;
 
 // English for the screen labels: shown as hints under the Hindi in `hiUi` (hi.ts),
