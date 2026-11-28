@@ -5,6 +5,8 @@ import { hi, hiUi, patientTerms, type Gender } from "@/lib/strings/hi";
 import { enHints, ui } from "@/lib/strings/en";
 import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
+import { ENGLISH, setReplyLang, useT } from "@/lib/lang";
+import LanguagePicker from "./LanguagePicker";
 
 const OTHER = "__other__";
 
@@ -24,17 +26,22 @@ export default function Setup({
   onDone: (profile: Profile) => void;
   onDemo: (profile: Profile) => void;
 }) {
-  // Hindi label with the English hint underneath when hints are on.
-  const L = (key: keyof typeof hiUi & keyof typeof ui) => (
-    <>
-      <span lang="hi">{hiUi[key]}</span>
-      {hints ? (
-        <span lang="en" className="block text-base font-normal text-gray-600">
-          {ui[key]}
-        </span>
-      ) : null}
-    </>
-  );
+  // Labels follow the chosen language: English uses MANJU's own English; Hindi as written;
+  // other languages are Sarvam translations of the Hindi (with the English hint when hints are on).
+  const { t, lang } = useT();
+  const L = (key: keyof typeof hiUi & keyof typeof ui) =>
+    lang === ENGLISH ? (
+      <span lang="en">{ui[key]}</span>
+    ) : (
+      <>
+        <span lang={lang.split("-")[0]}>{t(hiUi[key])}</span>
+        {hints ? (
+          <span lang="en" className="block text-base font-normal text-gray-600">
+            {ui[key]}
+          </span>
+        ) : null}
+      </>
+    );
   const [name, setName] = useState("");
   const [term, setTerm] = useState("");
   const [otherTerm, setOtherTerm] = useState("");
@@ -94,6 +101,9 @@ export default function Setup({
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-7" noValidate>
+        {/* First: the language. The rest of this form, and the whole app, switch to it at once. */}
+        <LanguagePicker value={lang} onChange={setReplyLang} />
+
         <label className="block text-xl font-semibold">
           {L("yourName")}
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -118,8 +128,8 @@ export default function Setup({
               lang="hi"
               value={otherTerm}
               onChange={(e) => setOtherTerm(e.target.value)}
-              placeholder={hiUi.otherPlaceholder}
-              aria-label={hiUi.other}
+              placeholder={lang === ENGLISH ? ui.otherPlaceholder : t(hiUi.otherPlaceholder)}
+              aria-label={lang === ENGLISH ? ui.other : t(hiUi.other)}
             />
           ) : null}
           {error(missing.term)}

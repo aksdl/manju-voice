@@ -12,6 +12,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 export const REPLY_LANGS = ["hi-IN", "bn-IN", "od-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN", "pa-IN", "en-IN"] as const;
 export type ReplyLang = (typeof REPLY_LANGS)[number];
 export const HINDI: ReplyLang = "hi-IN";
+export const ENGLISH: ReplyLang = "en-IN";
+/** Languages that work with no key: Hindi and English (MANJU's own lines, browser speech). */
+export const NO_KEY_LANGS: ReplyLang[] = [HINDI, ENGLISH];
 const isReplyLang = (x: unknown): x is ReplyLang => typeof x === "string" && (REPLY_LANGS as readonly string[]).includes(x);
 
 /** Name of each language in itself, for the small "replying in …" line. */
@@ -152,7 +155,7 @@ export function translate(hi: string, to: ReplyLang): Promise<string | null> {
 
 /** Translate lines in the background, one after another (Sarvam allows 60 requests a minute). */
 export async function prefetch(lines: string[], to: ReplyLang): Promise<void> {
-  if (to === HINDI) return;
+  if (to === HINDI || to === ENGLISH) return; // English uses MANJU's own English lines
   for (const l of lines) {
     if (getReplyLang() !== to) return; // she switched language meanwhile
     await translate(l, to);

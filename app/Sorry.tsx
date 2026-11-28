@@ -21,7 +21,7 @@ export default function Sorry({
   onUndo: () => void;
 }) {
   useEffect(() => {
-    if (announce) speak(hi.sorry);
+    if (announce) speak({ hi: hi.sorry, en: enHints.sorry });
   }, [announce]);
 
   return (

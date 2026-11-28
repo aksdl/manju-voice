@@ -45,11 +45,12 @@ import {
   type Line,
 } from "@/lib/checkin";
 import type { SymptomName } from "@/lib/parser/types";
-import { getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
+import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
 import TapButtons from "./TapButtons";
+import LanguagePicker from "./LanguagePicker";
 import Warning from "./Warning";
 
 // After this many failed check-ins in a row (silence, noise, unclear), show the tap buttons.
@@ -95,6 +96,7 @@ export default function Home({
   const [askedWhatIsWrong, setAskedWhatIsWrong] = useState(false);
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
+  const [pickingLang, setPickingLang] = useState(false);
 
   const listener = useRef<Listener | null>(null);
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
@@ -150,15 +152,16 @@ export default function Home({
     setCanListen(sttSupported());
     if (greeted.current) return;
     greeted.current = true;
-    const lines: string[] = [];
+    const lines: Line[] = [];
     if (!isThermometerTipDone()) {
       markThermometerTipDone();
       setShowTip(true);
-      lines.push(hi.thermometerTip);
+      lines.push({ hi: hi.thermometerTip, en: enHints.thermometerTip });
     }
-    if (takeDailyQuestionDue()) lines.push(dailyQuestion);
-    lines.push(hi.pressAndSpeak);
+    if (takeDailyQuestionDue()) lines.push({ hi: dailyQuestion, en: fill(enHints.dailyQuestion, varsEn) });
+    lines.push({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
     speak(lines);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyQuestion]);
 
   // Stop the mic if the screen goes away.
@@ -173,7 +176,7 @@ export default function Home({
   /** Show a line and speak it. */
   const say = (line: Line, then?: () => void) => {
     setMessage(line);
-    speak(line.hi, then);
+    speak(line, then);
   };
 
   /** Close the mic and ignore anything it heard (e.g. she tapped हाँ while it was open). */
@@ -277,7 +280,8 @@ export default function Home({
       if (purpose === "correction" && micBlockedRef.current) return startOverWithTaps();
       if (micBlockedRef.current) {
         // The big "mic is blocked" message is on screen; say it too (without the 🔒 symbol).
-        speak(hiUi.micDenied.replace(/\p{Extended_Pictographic}/gu, ""));
+        const noSymbol = (t: string) => t.replace(/\p{Extended_Pictographic}/gu, "");
+        speak({ hi: noSymbol(hiUi.micDenied), en: noSymbol(ui.micDenied) });
         return;
       }
       if (purpose === "checkin") {
@@ -345,7 +349,7 @@ export default function Home({
     setMessage(null);
     setAsking({ q, line });
     setPhase("ask");
-    speak(line.hi, () => listen(listenForQuestion(q)));
+    speak(line, () => listen(listenForQuestion(q)));
   };
 
   /** Next step for a draft: another question, the readback, or (fever-only, confirmed) save. */
@@ -364,7 +368,7 @@ export default function Home({
     setMessage(null);
     setAskedWhatIsWrong(false);
     setPhase("readback");
-    speak(readbackLine(d.entry).hi, () => listen("readbackAnswer"));
+    speak(readbackLine(d.entry), () => listen("readbackAnswer"));
   };
 
   const answerNumber = (text: string) => {
@@ -410,7 +414,7 @@ export default function Home({
       const log = logWarning(checkIn.id, reasons);
       setWarning({ id: log.id, reasons, transcript: d.transcript });
       setPhase("warning");
-      speak([...warningHeadlines(reasons, profile).map((l) => l.hi), hi.callNow]);
+      speak([...warningHeadlines(reasons, profile), { hi: hi.callNow, en: enHints.callNow }]);
       return;
     }
     setPhase("home");
@@ -431,7 +435,7 @@ export default function Home({
     }
     setMessage(null);
     setAskedWhatIsWrong(true);
-    speak(hi.whatIsWrong, () => listen("correction"));
+    speak({ hi: hi.whatIsWrong, en: enHints.whatIsWrong }, () => listen("correction"));
   };
 
   /** नहीं without a working mic: drop the draft (nothing saved), back to Home with the tap buttons. */
@@ -535,32 +539,42 @@ export default function Home({
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
       <div className="flex items-center justify-end gap-3">
-        {replyLang !== HINDI ? (
-          // She spoke another language: MANJU replies in it. One tap goes back to Hindi.
-          <div className="mr-auto flex items-center gap-2 text-base text-gray-700">
-            <span lang={replyLang.split("-")[0]} aria-label={`Replying in ${LANG_NAMES[replyLang]}`}>
-              🗣 {LANG_NAMES[replyLang]}
-            </span>
-            <button
-              type="button"
-              onClick={() => setReplyLang(HINDI)}
-              className="min-h-12 rounded-lg border-2 border-gray-400 px-3 font-semibold"
-              aria-label="Reply in Hindi"
-            >
-              <span lang="hi">{LANG_NAMES[HINDI]}</span>
-            </button>
-          </div>
+        {/* Language: the whole app follows it. Also changes by itself when Sarvam hears another language. */}
+        <button
+          type="button"
+          onClick={() => setPickingLang((v) => !v)}
+          aria-expanded={pickingLang}
+          aria-label={`Language: ${LANG_NAMES[replyLang]}`}
+          className="mr-auto min-h-12 rounded-lg border-2 border-gray-400 px-3 text-lg font-semibold text-gray-800"
+        >
+          <span aria-hidden="true">🌐 </span>
+          <span lang={replyLang.split("-")[0]}>{LANG_NAMES[replyLang]}</span>
+        </button>
+        {replyLang !== ENGLISH ? (
+          <label className="flex min-h-12 cursor-pointer items-center gap-2 text-base text-gray-700">
+            <input
+              type="checkbox"
+              className="h-6 w-6"
+              checked={hints}
+              onChange={(e) => onHintsChange(e.target.checked)}
+            />
+            <span lang="en">{ui.englishHints}</span>
+          </label>
         ) : null}
-        <label className="flex min-h-12 cursor-pointer items-center gap-2 text-base text-gray-700">
-          <input
-            type="checkbox"
-            className="h-6 w-6"
-            checked={hints}
-            onChange={(e) => onHintsChange(e.target.checked)}
-          />
-          <span lang="en">{ui.englishHints}</span>
-        </label>
       </div>
+
+      {pickingLang ? (
+        <section className="rounded-2xl border-2 border-gray-300 p-4">
+          <LanguagePicker
+            value={replyLang}
+            onChange={(l) => {
+              setReplyLang(l);
+              setPickingLang(false);
+              speak({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak }); // heard in the new language
+            }}
+          />
+        </section>
+      ) : null}
 
       {phase === "home" ? (
         <>

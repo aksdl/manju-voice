@@ -119,7 +119,7 @@ function findAll(tokens: Token[], list: Phrase[], loose: boolean): Match[] {
 // ---------- Keyword lists (written naturally, normalized at load) ----------
 
 const SYMPTOM_KEYWORDS: [SymptomName, Phrase[]][] = [
-  ["vomiting", phrases(["उल्टी", "उलटी", "उल्टियां", "उल्टियों", "उलटियां", "ulti", "vomit"])],
+  ["vomiting", phrases(["उल्टी", "उलटी", "उल्टियां", "उल्टियों", "उलटियां", "ulti", "vomit", "threw up", "throwing up", "throws up"])],
   [
     "eating",
     phrases([
@@ -132,20 +132,26 @@ const SYMPTOM_KEYWORDS: [SymptomName, Phrase[]][] = [
       "khana nahi",
       "bhookh nahi",
       "bhook nahi",
+      "not eating", "not eaten", "didn't eat", "did not eat", "hasn't eaten", "has not eaten", "ate nothing",
+      "ate less", "eating less", "no appetite", "not hungry", "can't eat", "cannot eat",
     ]),
   ],
-  ["weakness", phrases(["कमजोरी", "कमजोर", "थकान", "kamzori", "weakness"])],
-  ["pain", phrases(["दर्द", "dard", "pain"])],
-  ["sleep", phrases(["नींद नहीं", "neend nahi"])],
-  ["mouth_sores", phrases(["छाले", "छाला", "chhale"])],
-  ["diarrhoea", phrases(["दस्त", "loose motion", "dast"])],
+  ["weakness", phrases(["कमजोरी", "कमजोर", "थकान", "kamzori", "weak", "tired", "fatigue", "exhausted"])],
+  ["pain", phrases(["दर्द", "dard", "pain", "ache", "aching", "headache", "stomachache", "hurt"])],
+  ["sleep", phrases(["नींद नहीं", "neend nahi", "couldn't sleep", "could not sleep", "can't sleep", "cannot sleep", "not sleeping", "no sleep", "sleepless"])],
+  ["mouth_sores", phrases(["छाले", "छाला", "chhale", "mouth sore", "mouth ulcer", "ulcer"])],
+  ["diarrhoea", phrases(["दस्त", "loose motion", "dast", "diarr", "loose stool", "watery stool"])],
   ["fever", phrases(["बुखार", "bukhar", "fever"])],
   [
     "breathlessness",
-    phrases(["सांस फूल", "सांस की तकलीफ", "सांस लेने में तकलीफ", "सांस नहीं", "saans", "breathless"]),
+    phrases([
+      "सांस फूल", "सांस की तकलीफ", "सांस लेने में तकलीफ", "सांस नहीं", "saans", "breathless",
+      "short of breath", "shortness of breath", "can't breathe", "cannot breathe", "trouble breathing",
+      "difficulty breathing", "difficulty in breathing", "hard to breathe", "breathing problem",
+    ]),
   ],
-  ["bleeding", phrases(["खून", "khoon", "blood"])],
-  ["confusion", phrases(["बेहोश", "होश नहीं", "पहचान नहीं", "बहुत नींद में"])],
+  ["bleeding", phrases(["खून", "khoon", "blood", "bleed"])],
+  ["confusion", phrases(["बेहोश", "होश नहीं", "पहचान नहीं", "बहुत नींद में", "confus", "unconscious", "faint", "drowsy", "very sleepy", "not recogni"])],
 ];
 
 // Symptoms that are usually counted ("तीन बार उल्टी").
@@ -164,13 +170,15 @@ const NUMBER_WORDS: Record<string, number> = Object.fromEntries(
     आठ: 8,
     नौ: 9,
     दस: 10,
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   }).map(([w, n]) => [normalize(w), n]),
 );
 
-const TIMES_WORDS = new Set(["बार", "bar", "baar", "times", "दफा"].map(normalize));
+const TIMES_WORDS = new Set(["बार", "bar", "baar", "times", "time", "दफा"].map(normalize));
+const ONE_WORD_COUNTS: Record<string, number> = { twice: 2, thrice: 3 }; // "vomited twice"
 const POINT_WORDS = new Set(["पॉइंट", "प्वाइंट", "पॉइन्ट", "पाइंट", "point", "दशमलव"].map(normalize));
 
-const MEDICINE_NOUNS = phrases(["गोली", "गोलियां", "गोलियों", "दवा", "दवाई", "goli", "dawa", "dawai", "medicine", "tablet"]);
+const MEDICINE_NOUNS = phrases(["गोली", "गोलियां", "गोलियों", "दवा", "दवाई", "goli", "dawa", "dawai", "medicine", "tablet", "pill", "dose", "medication"]);
 
 // After a medicine word. `keep`: the phrase itself is part of her reason ("भूल गई").
 const MEDICINE_TRIGGERS: { p: Phrase; keep: boolean }[] = [
@@ -184,11 +192,19 @@ const MEDICINE_TRIGGERS: { p: Phrase; keep: boolean }[] = [
   ...["भूल गई", "भूल गईं", "भूल गए", "भूल गया", "bhool gayi", "bhool gai", "छूट गई", "छूट गया", "मना कर", "मना किया"].map(
     (s) => ({ p: phrase(s), keep: true }),
   ),
+  ...["not taken", "wasn't taken", "was not taken", "not given", "missed", "skipped"].map((s) => ({ p: phrase(s), keep: false })),
+];
+// English puts the verb first: "she didn't take her tablet because she felt sick".
+const MEDICINE_TRIGGERS_BEFORE: { p: Phrase; keep: boolean }[] = [
+  ...["didn't take", "did not take", "didnt take", "hasn't taken", "has not taken", "didn't give", "did not give", "missed", "skipped", "refused"].map(
+    (s) => ({ p: phrase(s), keep: false }),
+  ),
+  ...["forgot"].map((s) => ({ p: phrase(s), keep: true })),
 ];
 const MEDICINE_WINDOW = 6; // trigger must start within this many words after the medicine word
 
 // Death. "Strong" phrases mean death on their own; "weak" ones only right after a person word.
-const DEATH_STRONG = phrases(["गुजर गई", "गुजर गईं", "गुजर गए", "गुजर गया", "देहांत", "guzar gayi", "guzar gai"]);
+const DEATH_STRONG = phrases(["गुजर गई", "गुजर गईं", "गुजर गए", "गुजर गया", "देहांत", "guzar gayi", "guzar gai", "passed away", "has died", "died", "is no more"]);
 const DEATH_WEAK = phrases(["नहीं रहीं", "नहीं रही", "नहीं रहे", "मर गई", "मर गईं", "मर गए", "मर गया", "nahi rahi", "nahi rahe"]);
 const PERSON_WORDS = new Set(
   [
@@ -199,7 +215,9 @@ const PERSON_WORDS = new Set(
 );
 const FILLER_WORDS = new Set(["अब", "तो", "जी", "भी", "आज", "कल", "रात", "सुबह", "शाम", "दोपहर", "ab", "to", "ji"].map(normalize));
 
-const QUESTION_WORDS = new Set(["क्या", "कैसे", "कब", "कौन", "क्यों", "kya", "kaise"].map(normalize));
+const QUESTION_WORDS = new Set(
+  ["क्या", "कैसे", "कब", "कौन", "क्यों", "kya", "kaise", "what", "how", "when", "why", "who", "can", "should", "will", "could", "does", "do", "is", "are"].map(normalize),
+);
 
 // "Not well" without a named problem. Checked before WELL, so "तबीयत ठीक नहीं" is never a good day.
 const UNWELL = phrases([
@@ -221,9 +239,12 @@ const TIME_WORDS = new Set(
   [
     "कल", "परसों", "सुबह", "रात", "शाम", "दोपहर", "आज", "दिन", "दिनों", "हफ्ते", "हफ्तों", "हफ्ता",
     "महीने", "घंटे", "घंटों", "kal", "parso", "subah", "raat", "din",
+    "yesterday", "today", "morning", "night", "evening", "afternoon", "day", "days", "hour", "hours", "week", "weeks", "month", "months",
   ].map(normalize),
 );
 const SINCE_WORDS = new Set(["से", "se"].map(normalize));
+const SINCE_BEFORE_WORDS = new Set(["since", "for", "from"].map(normalize)); // English: "since yesterday"
+const SINCE_FILLERS = new Set(["this", "last", "the", "a", "an", "past", "before"].map(normalize));
 
 // ---------- Pieces ----------
 
@@ -257,9 +278,11 @@ function findSymptoms(tokens: Token[]): Symptom[] {
   }
 
   // Counts: "तीन बार" / "3 बार" goes to the nearest countable symptom within 4 words.
-  for (let i = 0; i + 1 < tokens.length; i++) {
-    const n = numberValue(tokens[i].norm);
-    if (n === null || n < 1 || n > 50 || !TIMES_WORDS.has(tokens[i + 1].norm)) continue;
+  for (let i = 0; i < tokens.length; i++) {
+    const oneWord = ONE_WORD_COUNTS[tokens[i].norm];
+    const n = oneWord ?? numberValue(tokens[i].norm);
+    if (n === null || n < 1 || n > 50) continue;
+    if (oneWord === undefined && !TIMES_WORDS.has(tokens[i + 1]?.norm ?? "")) continue;
     let best: { s: FoundSymptom; span: Match; dist: number } | null = null;
     for (const s of byName.values()) {
       if (!COUNTABLE.includes(s.name)) continue;
@@ -312,6 +335,20 @@ function findMissedDoses(tokens: Token[]): { taken: boolean; reason: string | nu
     }
     if (!found) i++;
   }
+  // English: "didn't take her morning tablet because she felt sick" → reason after the medicine word.
+  for (let j = 0; j < tokens.length; j++) {
+    const trig = MEDICINE_TRIGGERS_BEFORE.find((t) => matchAt(tokens, j, t.p, false));
+    if (!trig) continue;
+    for (let k = j + trig.p.length; k <= j + trig.p.length + MEDICINE_WINDOW && k < tokens.length; k++) {
+      const noun = MEDICINE_NOUNS.find((p) => matchAt(tokens, k, p, true));
+      if (!noun) continue;
+      const end = sentenceEnd(tokens, k + noun.length - 1);
+      const reason = trig.keep ? herWords(tokens, j, end) : herWords(tokens, k + noun.length, end);
+      doses.push({ taken: false, reason: reason === "" ? null : reason });
+      j = k + noun.length - 1;
+      break;
+    }
+  }
   return doses;
 }
 
@@ -342,6 +379,21 @@ function findDiarrhoeaSince(tokens: Token[]): string | null {
     if (!hasTimeWord) continue;
     const dist = Math.min(...diarrhoea.map((d) => Math.abs(d.start - k)));
     if (!best || dist < best.dist) best = { text: herWords(tokens, start, k + 1), dist };
+  }
+  // English: "since yesterday", "for two days", "from last night".
+  for (let k = 0; k < tokens.length; k++) {
+    if (!SINCE_BEFORE_WORDS.has(tokens[k].norm)) continue;
+    let end = k + 1;
+    let hasTimeWord = false;
+    while (end < tokens.length && end - k <= 4) {
+      const w = tokens[end].norm;
+      if (TIME_WORDS.has(w)) hasTimeWord = true;
+      else if (numberValue(w) === null && !SINCE_FILLERS.has(w)) break;
+      end++;
+    }
+    if (!hasTimeWord) continue;
+    const dist = diarrhoea.length ? Math.min(...diarrhoea.map((d) => Math.abs(d.start - k))) : 0;
+    if (!best || dist < best.dist) best = { text: herWords(tokens, k, end), dist };
   }
   return best?.text ?? null;
 }

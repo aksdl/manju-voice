@@ -6,15 +6,24 @@
 // - startListening({ sarvam: true }) also records the audio; when she stops, Sarvam (/api/stt)
 //   writes down her words in whatever language she spoke (Hindi, Bengali, Odia, ... auto-detected).
 //   Chrome's live transcript is still shown while she speaks. Any failure → Chrome's text.
-// - Reply language (lib/lang.ts): when she speaks another language, speak() translates each
-//   fixed Hindi line into it and uses Sarvam's voice for that language. Any failure → Hindi.
+// - App language (lib/lang.ts): chosen on setup / Home, or the language Sarvam heard her speak.
+//   English uses MANJU's own English lines (works with no key: browser voice + Chrome en-IN).
+//   Other languages: each fixed Hindi line translated by Sarvam, spoken with Sarvam's voice for it.
+//   The mic (Chrome) listens in the app language. Any failure → Hindi.
 
-import { getReplyLang, HINDI, setReplyLang, translate, type ReplyLang } from "./lang";
+import { ENGLISH, getReplyLang, HINDI, setReplyLang, translate, type ReplyLang } from "./lang";
+
+/** Something to say: a Hindi line, optionally with MANJU's own English for it. */
+export type Say = string | { hi: string; en?: string };
+type SayLine = { hi: string; en?: string };
 
 // ---------- Is the Sarvam upgrade on? ----------
 
 let sarvamOn = false; // set once /api/health answers
 let sarvamCheck: Promise<boolean> | null = null;
+
+/** True once /api/health said the Sarvam key is set (false until then). */
+export const sarvamReady = () => sarvamOn;
 
 export function checkSarvam(): Promise<boolean> {
   if (!sarvamCheck) {
@@ -23,7 +32,9 @@ export function checkSarvam(): Promise<boolean> {
       .then((d: { sarvam?: boolean } | null) => (sarvamOn = d?.sarvam === true))
       .catch(() => false)
       .then((on) => {
-        if (!on) setReplyLang(HINDI); // no Sarvam (e.g. key removed): back to Hindi
+        // No Sarvam (e.g. key removed): only Hindi and English work, so other languages go back to Hindi.
+        const lang = getReplyLang();
+        if (!on && lang !== HINDI && lang !== ENGLISH) setReplyLang(HINDI);
         return on;
       });
   }
@@ -36,7 +47,7 @@ if (typeof window !== "undefined") void checkSarvam();
 let voicesReady: Promise<SpeechSynthesisVoice[]> | null = null;
 let liveUtterances: SpeechSynthesisUtterance[] = []; // keep references (Chrome may drop unreferenced ones)
 let currentAudio: HTMLAudioElement | null = null; // Sarvam voice playing now
-let pending: { lines: string[]; onDone?: () => void; gen: number } | null = null;
+let pending: { lines: SayLine[]; onDone?: () => void; gen: number } | null = null;
 let gestureListenerAttached = false;
 // Goes up on every speak() / stopSpeaking(). An onDone only fires if nothing newer has started,
 // so a cancelled line never triggers what was meant to follow it.
@@ -59,9 +70,13 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   return voicesReady;
 }
 
-function pickHindiVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const hindi = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("hi"));
-  return hindi.find((v) => v.lang.toLowerCase().replace("_", "-") === "hi-in") ?? hindi[0] ?? null;
+/** A browser voice for the language (e.g. "hi-IN", "en-IN"): exact match first, then same language. */
+function pickVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | null {
+  const code = lang.toLowerCase();
+  const base = code.split("-")[0];
+  const norm = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace("_", "-");
+  const same = voices.filter((v) => norm(v).startsWith(base));
+  return same.find((v) => norm(v) === code) ?? same[0] ?? null;
 }
 
 const SARVAM_TTS_MAX_CHARS = 500; // same limit as /api/tts
@@ -118,44 +133,26 @@ async function playSarvam(lines: string[], languageCode: ReplyLang, gen: number,
   return true;
 }
 
-async function speakNow(lines: string[], gen: number, onDone?: () => void): Promise<void> {
-  stopAudio();
-  if (ttsSupported()) window.speechSynthesis.cancel();
-  liveUtterances = [];
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    if (gen === generation) onDone?.();
-  };
+/** The lines in the app language: MANJU's own English, or Sarvam's translation. Null if not available. */
+async function inAppLanguage(lines: SayLine[], to: ReplyLang): Promise<string[] | null> {
+  const out = await Promise.all(
+    lines.map((l) => (to === ENGLISH && l.en ? Promise.resolve(l.en) : sarvamOn ? translate(l.hi, to) : Promise.resolve(null))),
+  );
+  return out.every((l): l is string => !!l) ? out : null;
+}
 
-  // Her language (translated with Sarvam), else Sarvam's Hindi voice, else the browser's Hindi voice.
-  const to = getReplyLang();
-  if (sarvamOn && to !== HINDI) {
-    const translated = await Promise.all(lines.map((l) => translate(l, to)));
-    if (gen !== generation) return;
-    if (translated.every((l): l is string => !!l) && (await playSarvam(translated, to, gen, finish))) return;
-  }
-  if (gen !== generation) return;
-  if (await playSarvam(lines, HINDI, gen, finish)) return;
-  if (gen !== generation) return; // something newer was spoken meanwhile
-  if (!ttsSupported()) {
-    finish();
-    return;
-  }
-
+/** Speak with the browser's own voice for `lang`. False if the browser has no voice for it. */
+async function browserSpeak(lines: string[], lang: string, gen: number, finish: () => void): Promise<boolean> {
+  if (!ttsSupported()) return false;
   const synth = window.speechSynthesis;
   const voices = await loadVoices();
-  if (gen !== generation) return;
-  const voice = pickHindiVoice(voices);
-  // Voices are known but none is Hindi: an English voice would garble Devanagari. Text stays on screen.
-  if (voices.length > 0 && !voice) {
-    finish();
-    return;
-  }
+  if (gen !== generation) return true; // something newer was spoken meanwhile
+  const voice = pickVoice(voices, lang);
+  // Voices are known but none for this language: another language's voice would garble it.
+  if (voices.length > 0 && !voice) return false;
   lines.forEach((line, i) => {
     const u = new SpeechSynthesisUtterance(line);
-    u.lang = "hi-IN";
+    u.lang = lang;
     if (voice) u.voice = voice;
     u.rate = 0.9; // a little slower, easier to follow
     if (i === lines.length - 1) {
@@ -168,6 +165,36 @@ async function speakNow(lines: string[], gen: number, onDone?: () => void): Prom
   // Chrome sometimes never fires onend; never leave the flow waiting.
   const chars = lines.reduce((n, l) => n + l.length, 0);
   setTimeout(finish, chars * 150 + 5000);
+  return true;
+}
+
+async function speakNow(items: SayLine[], gen: number, onDone?: () => void): Promise<void> {
+  stopAudio();
+  if (ttsSupported()) window.speechSynthesis.cancel();
+  liveUtterances = [];
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (gen === generation) onDone?.();
+  };
+
+  // The app language (Sarvam's voice, else the browser's), else Hindi (Sarvam's voice, else the browser's).
+  const to = getReplyLang();
+  if (to !== HINDI) {
+    const lines = await inAppLanguage(items, to);
+    if (gen !== generation) return;
+    if (lines) {
+      if (await playSarvam(lines, to, gen, finish)) return;
+      if (gen !== generation) return;
+      if (await browserSpeak(lines, to, gen, finish)) return;
+    }
+  }
+  if (gen !== generation) return;
+  const hindi = items.map((l) => l.hi);
+  if (await playSarvam(hindi, HINDI, gen, finish)) return;
+  if (gen !== generation) return;
+  if (!(await browserSpeak(hindi, HINDI, gen, finish))) finish(); // no voice at all: the text is on screen
 }
 
 function hasUserActivation(): boolean {
@@ -176,15 +203,18 @@ function hasUserActivation(): boolean {
 }
 
 /**
- * Speak Hindi lines in order (replaces anything currently being spoken).
+ * Speak lines in order, in the app language (replaces anything currently being spoken).
+ * Pass { hi, en } where MANJU has its own English for a line; a plain string is Hindi only.
  * onDone runs when the last line finishes (or at once if the browser cannot speak Hindi),
  * but not if something else is spoken or listening starts first.
  * Chrome blocks sound until the user has touched the page once, so on a fresh page
  * load the lines wait for the first tap anywhere.
  */
-export function speak(lines: string | string[], onDone?: () => void): void {
+export function speak(lines: Say | Say[], onDone?: () => void): void {
   const gen = ++generation;
-  const list = (Array.isArray(lines) ? lines : [lines]).filter((l) => l.trim() !== "");
+  const list = (Array.isArray(lines) ? lines : [lines])
+    .map((l): SayLine => (typeof l === "string" ? { hi: l } : l))
+    .filter((l) => l.hi.trim() !== "");
   if (typeof window === "undefined" || list.length === 0 || (!ttsSupported() && !sarvamOn)) {
     if (onDone) setTimeout(() => gen === generation && onDone(), 0);
     return;
@@ -247,6 +277,8 @@ function getRecognitionCtor(): RecognitionCtor | null {
 export function sttSupported(): boolean {
   return getRecognitionCtor() !== null;
 }
+
+const CHROME_LANGS = new Set<string>(["hi-IN", "en-IN", "bn-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN"]);
 
 export const SILENCE_STOP_MS = 2000; // stop ~2 s after she stops talking
 export const HARD_STOP_MS = 60_000; // never record more than 60 s
@@ -361,7 +393,10 @@ export function startListening(
   stopSpeaking(); // never listen to our own voice
 
   const rec = new Ctor();
-  rec.lang = "hi-IN";
+  // Listen in the app language. Where we're not sure Chrome supports it (Odia, Punjabi), Chrome
+  // listens in Hindi for the live preview only; Sarvam writes down her real words (needs the key).
+  const lang = getReplyLang();
+  rec.lang = CHROME_LANGS.has(lang) ? lang : HINDI;
   rec.interimResults = true;
   rec.continuous = true; // we decide when to stop (silence / tap / time limit)
   rec.maxAlternatives = 1;

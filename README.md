@@ -28,8 +28,12 @@ All optional. See `.env.example`. To use them, copy it to `.env` and fill in rea
 
 ### Languages
 
-- **No keys:** Chrome's speech recognition in Hindi (English words mixed in are fine).
-- **With `SARVAM_API_KEY`:** she can speak **any of 23 Indian languages** (Hindi, Bengali, Odia, Tamil, Telugu, Marathi, ...). Chrome still shows the live transcript, and when she stops, Sarvam (`saaras:v4`, auto-detect) writes down her words in her own language; the Sarvam LLM understands them. **MANJU then replies in the language she spoke** (any of the 11 Sarvam voices: Hindi, Bengali, Odia, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, English), on screen and aloud; a small "हिंदी" button switches back. The replies are MANJU's fixed Hindi lines machine-translated by Sarvam (`sarvam-translate:v1`) and kept in the browser; **these translations need native-speaker review before real use**. The warning rules are the same fixed code in every language. Recording stops after 28 seconds (Sarvam's limit is 30). MANJU also speaks with Sarvam's Hindi voice (`bulbul:v3`). Any Sarvam error → the browser's speech, silently. Privacy: with this key, the audio of a check-in is sent to Sarvam to be written down; MANJU itself stores no audio.
+The first thing on the setup screen is a **🌐 language choice**; the whole app follows it (screens, voice, and the language the mic listens for). It can be changed any time from the 🌐 button on Home.
+
+- **No keys: हिंदी or English.** Both work fully: MANJU's own Hindi and English lines, the browser's voice, Chrome's speech recognition, and the built-in parser (which knows Hindi and English words).
+- **With `SARVAM_API_KEY`: 11 languages** (Hindi, English, Bengali, Odia, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi). When she stops speaking, Sarvam (`saaras:v4`, auto-detect, 23 languages) writes down her words in her own language and the Sarvam LLM understands them. If she speaks a different language from the one chosen, MANJU switches to it. Lines in languages other than Hindi and English are MANJU's fixed Hindi lines machine-translated by Sarvam (`sarvam-translate:v1`) and kept in the browser: **these translations need native-speaker review before real use.** MANJU speaks with Sarvam's voices (`bulbul:v3`). Recording stops after 28 seconds (Sarvam's limit is 30). Any Sarvam error → Hindi / the browser's speech, silently.
+- The warning rules are the same fixed code in every language.
+- Privacy: with the Sarvam key, the audio of a check-in is sent to Sarvam to be written down; MANJU itself stores no audio.
 
 With an LLM key, the server asks the LLM to pull out only what she said (checked against a fixed shape with zod). If the LLM fails, answers oddly, or takes more than 7 seconds, the built-in keyword parser answers instead. The warning rules are always fixed code, never the LLM.
 

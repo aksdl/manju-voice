@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalize, parseKeywords, parseYesNo } from "./keywords.ts";
+import { normalize, parseKeywords, parseSince, parseYesNo } from "./keywords.ts";
 
 const names = (text: string) => parseKeywords(text).symptoms.map((s) => s.name);
 const symptom = (text: string, name: string) => parseKeywords(text).symptoms.find((s) => s.name === name);
@@ -164,4 +164,31 @@ test("a named problem wins over 'not well' / 'fine'", () => {
   const e = parseKeywords("तबीयत ठीक नहीं है, तीन बार उल्टी हुई");
   assert.equal(e.generallyUnwell, false);
   assert.deepEqual(e.symptoms.map((s) => s.name), ["vomiting"]);
+});
+
+test("English (no key needed): symptoms, counts, fever, missed dose, since, death, question", () => {
+  const names = (t: string) => parseKeywords(t).symptoms.map((s) => s.name);
+  const a = parseKeywords("She vomited three times last night, did not eat anything and is very weak");
+  assert.deepEqual(a.symptoms.map((s) => s.name), ["vomiting", "eating", "weakness"]);
+  assert.equal(a.symptoms[0].count, 3);
+  assert.equal(parseKeywords("She threw up twice").symptoms[0].count, 2);
+  const f = parseKeywords("She has fever, 101 degrees");
+  assert.deepEqual(f.symptoms.map((s) => s.name), ["fever"]);
+  assert.equal(f.temperatureF, 101);
+  const m = parseKeywords("She didn't take her morning tablet because she felt sick");
+  assert.deepEqual(m.medicines, [{ taken: false, reason: "because she felt sick" }]);
+  const d = parseKeywords("She has had diarrhoea since yesterday");
+  assert.deepEqual(d.symptoms.map((s) => s.name), ["diarrhoea"]);
+  assert.equal(d.diarrhoeaSince, "since yesterday");
+  assert.deepEqual(names("She is short of breath"), ["breathlessness"]);
+  assert.deepEqual(names("There is blood in her stool"), ["bleeding"]);
+  assert.deepEqual(names("She is very drowsy and confused"), ["confusion"]);
+  assert.equal(parseKeywords("My mother passed away").patientDied, true);
+  assert.equal(parseKeywords("Can she eat eggs during chemo?").isQuestion, true);
+  assert.equal(parseKeywords("She is not well today").generallyUnwell, true);
+});
+
+test("English 'since' answers are read by the fixed 24-hour rule", () => {
+  assert.equal(parseSince("For two days."), "For two days");
+  assert.equal(parseSince("Since this morning."), "Since this morning");
 });

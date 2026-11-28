@@ -4,7 +4,7 @@
 // If she speaks another language and the Sarvam key is set, the line is shown in her language
 // (translated by Sarvam, see lib/lang.ts); until the translation arrives, the Hindi line shows.
 
-import { useT } from "@/lib/lang";
+import { ENGLISH, useT } from "@/lib/lang";
 
 export default function HindiLine({
   hi,
@@ -20,10 +20,12 @@ export default function HindiLine({
   hintClassName?: string; // override the hint colour, e.g. on a coloured button
 }) {
   const { t, lang } = useT();
+  // English: MANJU's own English line (works with no key). Other languages: Sarvam's translation.
+  const main = lang === ENGLISH && en ? en : t(hi);
   return (
     <div className={className}>
-      <p lang={lang.split("-")[0]}>{t(hi)}</p>
-      {hints && en && lang !== "en-IN" ? (
+      <p lang={lang.split("-")[0]}>{main}</p>
+      {hints && en && lang !== ENGLISH ? (
         <p lang="en" className={`mt-1 text-base font-normal ${hintClassName}`}>
           {en}
         </p>
