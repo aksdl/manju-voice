@@ -58,7 +58,7 @@ export type Report = {
   rows: DayRow[]; // every calendar day in the range, so gaps are visible
   summary: string[];
   missedDoses: { at: string; reason: string | null }[];
-  warnings: { at: string; reasons: string[]; callTappedAt: string[] }[];
+  warnings: { at: string; reasons: string[]; callTappedAt: string[]; level: "red" | "amber" }[];
   questions: { at: string; text: string }[]; // her questions for the doctor, in her words
   isDemo: boolean;
 };
@@ -81,6 +81,8 @@ export function warningReasonText(r: WarningReason): string {
       return `Diarrhoea, since: “${r.since}”`;
     case "count":
       return `${r.name === "vomiting" ? "Vomiting" : "Diarrhoea"} ${r.count} times`;
+    case "severe":
+      return `Severe ${(REPORT_LABELS[r.name as ReportSymptom] ?? r.name).toLowerCase()}`;
   }
 }
 
@@ -160,7 +162,12 @@ export function buildReport(checkIns: CheckIn[], warnings: WarningLog[], questio
     missedDoses,
     warnings: [...warnings]
       .sort((a, b) => a.at.localeCompare(b.at))
-      .map((w) => ({ at: w.at, reasons: w.reasons.map(warningReasonText), callTappedAt: w.callTappedAt ?? [] })),
+      .map((w) => ({
+        at: w.at,
+        reasons: w.reasons.map(warningReasonText),
+        callTappedAt: w.callTappedAt ?? [],
+        level: w.level ?? "red",
+      })),
     questions: [...questions].sort((a, b) => a.at.localeCompare(b.at)).map((q) => ({ at: q.at, text: q.text })),
     isDemo: sorted.some((c) => c.demo === true),
   };
@@ -189,11 +196,14 @@ export function reportText(report: Report, profile: Profile | null, patientEn: s
       `Period: ${fmtDayKey(report.firstDay)} – ${fmtDayKey(report.lastDay)} (${report.rangeDays} days, check-ins on ${report.checkInDays})`,
     );
   }
-  lines.push("", "*Summary*", ...report.summary.map((l) => `• ${l}`), `• Warnings shown: ${report.warnings.length}`);
+  const reds = report.warnings.filter((w) => w.level === "red").length;
+  const ambers = report.warnings.length - reds;
+  lines.push("", "*Summary*", ...report.summary.map((l) => `• ${l}`), `• Warnings shown: ${reds} red (urgent), ${ambers} amber (call today)`);
   if (report.warnings.length > 0) {
     lines.push("", "*Warnings shown*");
     for (const w of report.warnings) {
-      lines.push(`• ${fmtShort(w.at)}: ${w.reasons.join(", ")}${w.callTappedAt.length > 0 ? " (Call hospital tapped)" : ""}`);
+      const tapped = w.callTappedAt.length > 0 ? " (Call hospital tapped)" : "";
+      lines.push(`• ${fmtShort(w.at)} [${w.level === "red" ? "RED" : "AMBER"}]: ${w.reasons.join(", ")}${tapped}`);
     }
   }
   if (report.questions.length > 0) {

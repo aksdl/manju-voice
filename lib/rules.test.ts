@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseKeywords, parseSince, sinceHours } from "./parser/keywords.ts";
-import { checkWarnings, diarrhoeaTooLong, isValidTemperature } from "./rules.ts";
+import { assess, checkWarnings, diarrhoeaTooLong, isValidTemperature } from "./rules.ts";
 
 const kinds = (text: string) => checkWarnings(parseKeywords(text)).map((r) => r.kind);
 
@@ -89,4 +89,19 @@ test("UKONS-based red flags: vomiting 6+ times, diarrhoea 7+ times a day", () =>
   assert.deepEqual(kinds("आज 5 बार उल्टी हुई"), []);
   assert.deepEqual(checkWarnings(parseKeywords("आज 8 बार दस्त हुए, सुबह से")), [{ kind: "count", name: "diarrhoea", count: 8 }]);
   assert.deepEqual(kinds("आज 4 बार दस्त हुए, सुबह से"), []);
+});
+
+test("UKONS amber: vomiting 3–5 / diarrhoea 4–6 a day / severe pain → call today; 2+ ambers → red", () => {
+  const level = (t: string) => assess(parseKeywords(t)).level;
+  assert.equal(level("आज तीन बार उल्टी हुई"), "amber");
+  assert.equal(level("आज 5 बार उल्टी हुई"), "amber");
+  assert.equal(level("आज 2 बार उल्टी हुई"), null);
+  assert.equal(level("आज छह बार उल्टी हुई"), "red");
+  assert.equal(level("आज 4 बार दस्त हुए, सुबह से"), "amber");
+  assert.equal(level("बहुत तेज़ दर्द हो रहा है"), "amber");
+  assert.equal(level("थोड़ा दर्द है"), null);
+  const both = assess(parseKeywords("तीन बार उल्टी हुई और 5 बार दस्त, सुबह से"));
+  assert.equal(both.level, "red");
+  assert.equal(both.escalated, true);
+  assert.equal(level("102 बुखार और तीन बार उल्टी"), "red"); // a red flag always wins
 });

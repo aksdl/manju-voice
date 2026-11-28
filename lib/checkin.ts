@@ -172,6 +172,10 @@ export function warningItems(reasons: WarningReason[]): Line[] {
         return { hi: fill(readbackLabels.feverTemp, { n: r.temperatureF }), en: fill(enReadbackLabels.feverTemp, { n: r.temperatureF }) };
       case "diarrhoea":
         return { hi: `${readbackLabels.diarrhoea} (${r.since})`, en: `${enReadbackLabels.diarrhoea} (${r.since})` };
+      case "severe": {
+        const key = r.name as keyof typeof readbackLabels;
+        return { hi: `${readbackLabels[key] ?? r.name} (${hi.severe})`, en: `${enReadbackLabels[key] ?? r.name} (${enHints.severe})` };
+      }
       case "count":
         return r.name === "vomiting"
           ? { hi: fill(readbackLabels.vomitingCount, { n: r.count }), en: fill(enReadbackLabels.vomitingCount, { n: r.count }) }

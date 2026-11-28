@@ -37,7 +37,18 @@ export type WarningReason =
   | { kind: "fever"; temperatureF: number }
   | { kind: "symptom"; name: SymptomName }
   | { kind: "diarrhoea"; since: string }
-  | { kind: "count"; name: "vomiting" | "diarrhoea"; count: number }; // many times in a day
+  | { kind: "count"; name: "vomiting" | "diarrhoea"; count: number } // many times in a day
+  | { kind: "severe"; name: SymptomName }; // she said it is very bad (amber)
+
+// Amber — UKONS "1 amber = review within 24 hours; 2 or more amber = escalate to red" (tool v3).
+// Only signs MANJU can hear reliably; very common ones (poor eating, weakness) are not amber, so the
+// yellow screen keeps its meaning. Added 29 Nov 2026 with the team's OK.
+export const VOMITING_AMBER_COUNT = 3; // 3–5 episodes in 24 hours = UKONS grade 2
+export const DIARRHOEA_AMBER_COUNT = 4; // 4–6 episodes a day above normal = UKONS grade 2
+export const AMBERS_THAT_MAKE_RED = 2;
+const SEVERE_AMBER: SymptomName[] = ["pain"]; // "बहुत तेज़ दर्द" (UKONS: pain interfering with daily life)
+
+export type Level = "red" | "amber";
 
 /**
  * sinceHi: the LLM's simple-Hindi version of the same words (e.g. Bengali "গতকাল থেকে" → "कल से").
@@ -48,6 +59,34 @@ export function diarrhoeaTooLong(since: string | null, sinceHi: string | null = 
   if (!since) return false;
   const hours = sinceHours(since) ?? (sinceHi ? sinceHours(sinceHi) : null);
   return hours !== null && hours > DIARRHOEA_RED_FLAG_HOURS;
+}
+
+/** Amber signs (call the hospital today). Only checked when there is no red flag. */
+export function checkAmber(entry: ParsedEntry): WarningReason[] {
+  const reasons: WarningReason[] = [];
+  for (const s of entry.symptoms) {
+    if (s.name === "vomiting" && s.count !== null && s.count >= VOMITING_AMBER_COUNT && s.count < VOMITING_RED_FLAG_COUNT) {
+      reasons.push({ kind: "count", name: "vomiting", count: s.count });
+    }
+    if (s.name === "diarrhoea" && s.count !== null && s.count >= DIARRHOEA_AMBER_COUNT && s.count < DIARRHOEA_RED_FLAG_COUNT) {
+      reasons.push({ kind: "count", name: "diarrhoea", count: s.count });
+    }
+    if (SEVERE_AMBER.includes(s.name) && s.severity === "severe") reasons.push({ kind: "severe", name: s.name });
+  }
+  return reasons;
+}
+
+/**
+ * The whole decision after she confirms: red (urgent), amber (call today), or nothing.
+ * Nothing never means "all is fine" — the Call button is always on Home.
+ */
+export function assess(entry: ParsedEntry): { level: Level | null; reasons: WarningReason[]; escalated: boolean } {
+  const red = checkWarnings(entry);
+  if (red.length > 0) return { level: "red", reasons: red, escalated: false };
+  const amber = checkAmber(entry);
+  if (amber.length >= AMBERS_THAT_MAKE_RED) return { level: "red", reasons: amber, escalated: true };
+  if (amber.length > 0) return { level: "amber", reasons: amber, escalated: false };
+  return { level: null, reasons: [], escalated: false };
 }
 
 /** Run after she confirms. An empty list means no red screen (it never means "all is fine"). */

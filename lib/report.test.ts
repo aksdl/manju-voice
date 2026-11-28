@@ -27,11 +27,15 @@ test("demo: days 2–5 vomiting 3 times and poor eating", () => {
   }
 });
 
-test("demo: day 6 fever 101.2 → one warning, Call tapped", () => {
+test("demo: day 6 fever 101.2 → one red warning, Call tapped; vomiting 3x on days 2–5 → amber", () => {
   assert.equal(report.rows[5].maxTempF, 101.2);
-  assert.equal(demo.warnings.length, 1);
-  assert.deepEqual(demo.warnings[0].reasons, [{ kind: "fever", temperatureF: 101.2 }]);
-  assert.equal(demo.warnings[0].callTappedAt.length, 1);
+  const red = demo.warnings.filter((w) => w.level === "red");
+  const amber = demo.warnings.filter((w) => w.level === "amber");
+  assert.equal(red.length, 1);
+  assert.deepEqual(red[0].reasons, [{ kind: "fever", temperatureF: 101.2 }]);
+  assert.equal(red[0].callTappedAt.length, 1);
+  assert.equal(amber.length, 4); // UKONS grade 2: 3–5 episodes in 24 hours → call today
+  assert.ok(amber.every((w) => w.reasons.some((r) => r.kind === "count" && r.name === "vomiting" && r.count === 3)));
   assert.equal(demo.calls.length, 1);
 });
 
@@ -76,10 +80,12 @@ test("report summary: counts only, as in the spec", () => {
   ]);
 });
 
-test("report: warnings list says whether Call was tapped", () => {
-  assert.equal(report.warnings.length, 1);
-  assert.deepEqual(report.warnings[0].reasons, ["Fever 101.2°F"]);
-  assert.equal(report.warnings[0].callTappedAt.length, 1);
+test("report: warnings list says the level and whether Call was tapped", () => {
+  const red = report.warnings.filter((w) => w.level === "red");
+  assert.equal(red.length, 1);
+  assert.deepEqual(red[0].reasons, ["Fever 101.2°F"]);
+  assert.equal(red[0].callTappedAt.length, 1);
+  assert.equal(report.warnings.filter((w) => w.level === "amber").length, 4);
 });
 
 test("report: a day without a check-in shows as a gap and is not counted", () => {

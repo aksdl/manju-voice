@@ -107,7 +107,7 @@ Reply with one JSON object and nothing else:
   "symptoms": [{ "name": one of "vomiting" | "eating" | "weakness" | "pain" | "sleep" | "mouth_sores" | "diarrhoea" | "fever" | "breathlessness" | "bleeding" | "confusion" | "chest_pain" | "no_fluids" | "no_urine" | "other",
                  "count": only if she said how many times (e.g. "तीन बार उल्टी" → 3); otherwise null, never a guessed 1,
                  "words": her exact words for this symptom, copied from the text,
-                 "severity": "mild" | "moderate" | "severe" only if she said how bad, else null }],
+                 "severity": only if she said how bad: "severe" for very bad / strong / unbearable (e.g. बहुत, तेज़, बहुत ज़्यादा, असहनीय, খুব, ভীষণ, very, terrible, severe), "mild" for a little (थोड़ा, हल्का, a little), else null }],
   "temperatureF": the thermometer number she said (e.g. 101 or 100.4), exactly as said, never converted or guessed, else null,
   "medicines": [{ "taken": false, "reason": her exact words for why, copied from the text, or null }] — only for a dose she says was missed or refused,
   "diarrhoeaSince": her exact words for how long the diarrhoea has lasted (e.g. "कल से"), else null,
@@ -166,7 +166,12 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
   const saidNorm = normalize(said);
   const inSaid = (s: string | null) => !!s && s.trim() !== "" && saidNorm.includes(normalize(s));
 
-  let symptoms = llm.symptoms.map((s) => ({ ...s, words: inSaid(s.words) ? s.words : "" }));
+  let symptoms = llm.symptoms.map((s) => {
+    // Severity safety net: if the keyword parser heard "बहुत / तेज़ / severe" right before this symptom,
+    // keep "severe" even when the LLM left it out (it decides the amber "call today" screen).
+    const kwSevere = keyword.symptoms.some((k) => k.name === s.name && k.severity === "severe");
+    return { ...s, words: inSaid(s.words) ? s.words : "", severity: s.severity ?? (kwSevere ? ("severe" as const) : null) };
+  });
   // Chest pain is not also a separate "pain", unless the pain words are clearly something else.
   const chest = symptoms.find((s) => s.name === "chest_pain");
   if (chest) {

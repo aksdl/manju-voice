@@ -41,6 +41,9 @@ export const hi = {
   notUnderstood: "मैं ठीक से समझ नहीं पाई। दोबारा बोलिए, या नीचे बटन दबाइए।",
   // After dontKnow: offer to save her question for the doctor (approved by the team, 29 Nov 2026).
   askSaveQuestion: "क्या यह सवाल डॉक्टर के लिए लिख लूँ?",
+  // Amber (UKONS "review within 24 hours"). DRAFT by Claude Code, for the team's review (29 Nov 2026).
+  amberWarning: "यह आज ही अस्पताल को बताना ज़रूरी है। आज ही फ़ोन कीजिए।",
+  severe: "बहुत ज़्यादा", // "दर्द (बहुत ज़्यादा)"; DRAFT
 } as const;
 
 // Readback item labels (section 7). Used from session 3.

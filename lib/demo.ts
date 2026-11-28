@@ -7,7 +7,7 @@
 // Imports use the ".ts" extension so the Node test runner can load this file directly.
 
 import { parseKeywords } from "./parser/keywords.ts";
-import { checkWarnings } from "./rules.ts";
+import { assess } from "./rules.ts";
 import {
   clearPatientDied,
   replaceRecords,
@@ -84,13 +84,15 @@ export function buildDemoData(
     const checkIn: CheckIn = { id: `demo-${i + 1}`, at: at.toISOString(), transcript, entry, demo: true };
     checkIns.push(checkIn);
 
-    const reasons = checkWarnings(entry);
-    if (reasons.length > 0) {
+    const { level, reasons } = assess(entry);
+    const warningId = `demo-warning-${i + 1}`;
+    if (level === "red") {
       // In the demo story she tapped Call one minute after the red screen appeared.
       const tapped = new Date(Math.min(at.getTime() + 60_000, now.getTime())).toISOString();
-      const warningId = `demo-warning-${i + 1}`;
-      warnings.push({ id: warningId, at: checkIn.at, checkInId: checkIn.id, reasons, callTappedAt: [tapped] });
+      warnings.push({ id: warningId, at: checkIn.at, checkInId: checkIn.id, reasons, callTappedAt: [tapped], level });
       calls.push({ at: tapped, from: "warning", warningId });
+    } else if (level === "amber") {
+      warnings.push({ id: warningId, at: checkIn.at, checkInId: checkIn.id, reasons, callTappedAt: [], level });
     }
   });
 

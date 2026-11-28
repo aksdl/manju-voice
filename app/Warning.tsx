@@ -13,6 +13,7 @@ import type { Line } from "@/lib/checkin";
 import HindiLine from "./HindiLine";
 
 export default function Warning({
+  level = "red",
   headlines,
   items,
   rules,
@@ -24,6 +25,7 @@ export default function Warning({
   onCall,
   onBack,
 }: {
+  level?: "red" | "amber"; // amber: "call the hospital today" (UKONS review within 24 hours)
   headlines: Line[];
   items: Line[];
   rules: RuleInfo[]; // why each warning was shown, with its sources
@@ -36,8 +38,13 @@ export default function Warning({
   onBack: () => void;
 }) {
   const [showWhy, setShowWhy] = useState(false);
+  const amber = level === "amber";
+  // Same layout, two colours: red = urgent, amber (yellow) = call today. High contrast in both.
+  const t = amber
+    ? { main: "bg-amber-300 text-gray-950", hint: "text-gray-800", strong: "text-amber-900", ring: "ring-amber-500", soft: "text-gray-800", border: "border-gray-900" }
+    : { main: "bg-red-800 text-white", hint: "text-red-100", strong: "text-red-800", ring: "ring-red-300", soft: "text-red-100", border: "border-red-200" };
   return (
-    <main className="min-h-screen bg-red-800 text-white" role="alert">
+    <main className={`min-h-screen ${t.main}`} role="alert">
       <div className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
         <WarningIcon />
 
@@ -48,25 +55,27 @@ export default function Warning({
             hi={l.hi}
             en={l.en}
             hints={hints}
-            hintClassName="text-red-100"
+            hintClassName={t.hint}
           />
         ))}
 
-        <HindiLine
-          className="text-[26px] font-semibold leading-snug"
-          hi={hi.callNow}
-          en={enHints.callNow}
-          hints={hints}
-          hintClassName="text-red-100"
-        />
+        {amber ? null : (
+          <HindiLine
+            className="text-[26px] font-semibold leading-snug"
+            hi={hi.callNow}
+            en={enHints.callNow}
+            hints={hints}
+            hintClassName={t.hint}
+          />
+        )}
 
         <a
           href={telHref}
           onClick={onCall}
-          className="flex min-h-32 items-center justify-center gap-4 rounded-3xl bg-white px-6 text-center text-[32px] font-extrabold text-red-800 shadow-xl ring-8 ring-red-300"
+          className={`flex min-h-32 items-center justify-center gap-4 rounded-3xl bg-white px-6 text-center text-[32px] font-extrabold ${t.strong} shadow-xl ring-8 ${t.ring}`}
         >
           <PhoneIcon />
-          <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName="text-red-700" />
+          <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName={amber ? "text-gray-700" : "text-red-700"} />
         </a>
 
         {/* The number in big digits, so it can be dialled by hand if the button does not work. */}
@@ -75,11 +84,11 @@ export default function Warning({
           <span aria-label={ui.hospitalNumber}>{hospitalPhone}</span>
         </p>
 
-        <section className="rounded-2xl bg-white p-4 text-red-900">
+        <section className={`rounded-2xl bg-white p-4 ${amber ? "text-gray-900" : "text-red-900"}`}>
           <ul className="flex flex-col gap-2 text-[26px] font-bold">
             {items.map((item) => (
               <li key={item.hi}>
-                <HindiLine hi={`• ${item.hi}`} en={item.en} hints={hints} hintClassName="text-red-700" />
+                <HindiLine hi={`• ${item.hi}`} en={item.en} hints={hints} hintClassName={amber ? "text-gray-700" : "text-red-700"} />
               </li>
             ))}
           </ul>
@@ -89,7 +98,7 @@ export default function Warning({
         </section>
 
         {/* Why this warning? The fixed rule and where it comes from (for her family, the doctor, judges). */}
-        <section className="rounded-2xl border-2 border-red-200 p-3">
+        <section className={`rounded-2xl border-2 ${t.border} p-3`}>
           <button
             type="button"
             onClick={() => setShowWhy((v) => !v)}
@@ -97,7 +106,7 @@ export default function Warning({
             className="flex min-h-12 w-full items-center gap-2 text-left text-xl font-semibold"
           >
             <span aria-hidden="true">ⓘ</span>
-            <HindiLine hi={hiUi.whyWarning} en={ui.whyWarning} hints={hints} hintClassName="text-red-100" />
+            <HindiLine hi={hiUi.whyWarning} en={ui.whyWarning} hints={hints} hintClassName={t.hint} />
           </button>
           {showWhy ? (
             <div lang="en" className="mt-2 flex flex-col gap-3 text-base">
@@ -105,7 +114,7 @@ export default function Warning({
                 <div key={r.rule}>
                   <p className="font-bold">{r.rule}</p>
                   <p>{r.why}</p>
-                  <ul className="mt-1 list-disc pl-5 text-sm text-red-100">
+                  <ul className={`mt-1 list-disc pl-5 text-sm ${t.soft}`}>
                     {r.sources.map((s) => (
                       <li key={s.url}>
                         <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
@@ -117,7 +126,7 @@ export default function Warning({
                   </ul>
                 </div>
               ))}
-              <p className="text-sm text-red-100">
+              <p className={`text-sm ${t.soft}`}>
                 Fixed rules in the app&apos;s code, never decided by AI. Prototype — pending review by an oncologist.{" "}
                 <Link href="/sources" className="underline">
                   All sources
@@ -130,9 +139,9 @@ export default function Warning({
         <button
           type="button"
           onClick={onBack}
-          className="mt-auto min-h-16 rounded-xl border-2 border-red-200 px-4 text-xl text-red-50"
+          className={`mt-auto min-h-16 rounded-xl border-2 ${t.border} px-4 text-xl`}
         >
-          <HindiLine hi={`← ${hiUi.back}`} en={ui.back} hints={hints} hintClassName="text-red-100" />
+          <HindiLine hi={`← ${hiUi.back}`} en={ui.back} hints={hints} hintClassName={t.hint} />
         </button>
       </div>
     </main>

@@ -25,7 +25,7 @@ import {
 } from "@/lib/storage";
 import { speak, startListening, stopSpeaking, sttSupported, warmUpVoices, type Listener } from "@/lib/speech";
 import { parseKeywords, parseYesNo } from "@/lib/parser/keywords";
-import { checkWarnings, type WarningReason } from "@/lib/rules";
+import { assess, type Level, type WarningReason } from "@/lib/rules";
 import { loadDemoData } from "@/lib/demo";
 import {
   newDraft,
@@ -50,7 +50,7 @@ import {
 import type { SymptomName } from "@/lib/parser/types";
 import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
 import { financeUi } from "@/lib/strings/finance";
-import { ruleInfo } from "@/lib/sources";
+import { ESCALATION, ruleInfo } from "@/lib/sources";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
@@ -72,7 +72,7 @@ type ListenFor =
   | "since" // how long the diarrhoea has lasted
   | "questionAnswer"; // हाँ / नहीं to "क्या यह सवाल डॉक्टर के लिए लिख लूँ?"
 type Asking = { q: Question; line: Line };
-type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string };
+type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string; level: Level; escalated: boolean };
 
 const listenForQuestion = (q: Question): ListenFor =>
   q === "tempConfirm" ? "tempAnswer" : q === "diarrhoeaSince" ? "since" : "number";
@@ -146,11 +146,13 @@ export default function Home({
     const vEn = { name: profile.caregiverName, patient: patientTermEn(profile.patientTerm) };
     const fever = { hi: fill(hi.feverWarning, v), en: fill(enHints.feverWarning, vEn) };
     const redFlag = { hi: hi.redFlagWarning, en: enHints.redFlagWarning };
+    const amber = { hi: hi.amberWarning, en: enHints.amberWarning };
     const callNow = { hi: hi.callNow, en: enHints.callNow };
     void warmUpVoices([
       [fever, callNow],
       [redFlag, callNow],
       [fever, redFlag, callNow],
+      [amber],
       [{ hi: fill(hi.thanks, v), en: fill(enHints.thanks, vEn) }],
       [{ hi: hi.whatIsWrong, en: enHints.whatIsWrong }],
     ]);
@@ -455,12 +457,14 @@ export default function Home({
     failures.current = 0;
     setTapFallback(false); // still shown if the mic is blocked or missing
     const checkIn = addCheckIn(d.transcript, d.entry);
-    const reasons = checkWarnings(d.entry);
-    if (reasons.length > 0) {
-      const log = logWarning(checkIn.id, reasons);
-      setWarning({ id: log.id, reasons, transcript: d.transcript });
+    // Fixed rules decide: red (urgent), amber (call today; 2+ ambers = red), or nothing.
+    const { level, reasons, escalated } = assess(d.entry);
+    if (level) {
+      const log = logWarning(checkIn.id, reasons, level);
+      setWarning({ id: log.id, reasons, transcript: d.transcript, level, escalated });
       setPhase("warning");
-      speak([...warningHeadlines(reasons, profile), { hi: hi.callNow, en: enHints.callNow }]);
+      if (level === "red") speak([...warningHeadlines(reasons, profile), { hi: hi.callNow, en: enHints.callNow }]);
+      else speak({ hi: hi.amberWarning, en: enHints.amberWarning });
       return;
     }
     setPhase("home");
@@ -559,9 +563,12 @@ export default function Home({
   if (phase === "warning" && warning) {
     return (
       <Warning
-        headlines={warningHeadlines(warning.reasons, profile)}
+        level={warning.level}
+        headlines={
+          warning.level === "amber" ? [{ hi: hi.amberWarning, en: enHints.amberWarning }] : warningHeadlines(warning.reasons, profile)
+        }
         items={warningItems(warning.reasons)}
-        rules={warning.reasons.map(ruleInfo)}
+        rules={[...warning.reasons.map(ruleInfo), ...(warning.escalated ? [ESCALATION] : [])]}
         transcript={warning.transcript}
         telHref={telHref}
         hospitalName={profile.hospitalName}

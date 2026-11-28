@@ -99,15 +99,39 @@ const DIARRHOEA_LONG: RuleInfo = {
   sources: [SOURCES.mayoDiarrhoea, SOURCES.nciDiarrhoea],
 };
 
-/** Why a red screen was shown, with its sources. */
+const VOMITING_AMBER: RuleInfo = {
+  rule: "Vomiting 3–5 times in a day (amber: call today)",
+  why: "UKONS grades 3–5 episodes in 24 hours as grade 2: review within 24 hours.",
+  sources: [SOURCES.ukons],
+};
+const DIARRHOEA_AMBER: RuleInfo = {
+  rule: "Diarrhoea 4–6 times in a day (amber: call today)",
+  why: "UKONS grades 4–6 episodes a day above normal as grade 2: review within 24 hours.",
+  sources: [SOURCES.ukons],
+};
+const SEVERE_PAIN: RuleInfo = {
+  rule: "Severe pain, in her words (amber: call today)",
+  why: "UKONS: pain that interferes with daily activities needs review.",
+  sources: [SOURCES.ukons],
+};
+export const ESCALATION: RuleInfo = {
+  rule: "Two or more amber signs together → red",
+  why: "UKONS: \"1 amber = review within 24 hours; 2 or more amber = escalate to red.\"",
+  sources: [SOURCES.ukons],
+};
+
+/** Why a red or amber screen was shown, with its sources. */
 export function ruleInfo(r: WarningReason): RuleInfo {
   switch (r.kind) {
     case "fever":
       return FEVER;
     case "diarrhoea":
       return DIARRHOEA_LONG;
+    case "severe":
+      return SEVERE_PAIN;
     case "count":
-      return r.name === "vomiting" ? VOMITING_COUNT : DIARRHOEA_COUNT;
+      if (r.name === "vomiting") return r.count >= 6 ? VOMITING_COUNT : VOMITING_AMBER;
+      return r.count >= 7 ? DIARRHOEA_COUNT : DIARRHOEA_AMBER;
     case "symptom":
       return SYMPTOM_RULES[r.name] ?? { rule: r.name, why: "", sources: [] };
   }
@@ -120,4 +144,8 @@ export const ALL_RULES: RuleInfo[] = [
   VOMITING_COUNT,
   DIARRHOEA_COUNT,
   DIARRHOEA_LONG,
+  VOMITING_AMBER,
+  DIARRHOEA_AMBER,
+  SEVERE_PAIN,
+  ESCALATION,
 ];

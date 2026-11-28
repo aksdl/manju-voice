@@ -31,6 +31,8 @@ export const enHints = {
   askWhatsWrong: "What is troubling {patient}? For example vomiting, fever, pain or weakness. Tell me, or tap a button below.",
   notUnderstood: "I could not understand that well. Please say it again, or tap a button below.",
   askSaveQuestion: "Shall I write this question down for the doctor?",
+  amberWarning: "The hospital needs to know about this today. Please call them today.",
+  severe: "severe",
 } as const;
 
 // English hints for the readback item labels (same keys as readbackLabels in hi.ts).

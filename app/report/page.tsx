@@ -152,7 +152,10 @@ export default function ReportPage() {
                 {report.summary.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
-                <li>Warnings shown: {report.warnings.length}</li>
+                <li>
+                  Warnings shown: {report.warnings.filter((w) => w.level === "red").length} red (urgent),{" "}
+                  {report.warnings.filter((w) => w.level === "amber").length} amber (call today)
+                </li>
               </ul>
             </section>
           ) : null}
@@ -195,6 +198,7 @@ export default function ReportPage() {
                 <thead>
                   <tr className="bg-gray-100 print:bg-white">
                     <th className={th}>Shown</th>
+                    <th className={th}>Level</th>
                     <th className={th}>Reason</th>
                     <th className={th}>Call hospital tapped</th>
                   </tr>
@@ -203,6 +207,7 @@ export default function ReportPage() {
                   {report.warnings.map((w) => (
                     <tr key={w.at}>
                       <td className={`${td} whitespace-nowrap`}>{fmtDateTime(w.at)}</td>
+                      <td className={`${td} whitespace-nowrap font-semibold`}>{w.level === "red" ? "Red (urgent)" : "Amber (call today)"}</td>
                       <td className={td}>{w.reasons.join(", ")}</td>
                       <td className={td}>
                         {w.callTappedAt.length > 0 ? `Yes, ${w.callTappedAt.map(fmtTime).join(", ")}` : "No"}
@@ -252,8 +257,12 @@ function DayGrid({ report, rows }: { report: Report; rows: DayRow[] }) {
   const cell = "h-6 min-w-6 border border-gray-400 text-center align-middle text-[11px] leading-none";
   const filled = "bg-gray-800 font-bold text-white";
   const noCheckIn = "bg-[repeating-linear-gradient(45deg,#e5e7eb,#e5e7eb_2px,#fff_2px,#fff_4px)]";
-  const warnDays = new Set(report.warnings.map((w) => dayKey(new Date(w.at)))); // local day, like the rows
-  const hasWarning = (r: DayRow) => warnDays.has(r.day);
+  // Local day, like the rows. A red warning wins over an amber one on the same day.
+  const levelOn = new Map<string, "red" | "amber">();
+  for (const w of report.warnings) {
+    const day = dayKey(new Date(w.at));
+    if (levelOn.get(day) !== "red") levelOn.set(day, w.level);
+  }
   const monthOf = (key: string) => fromDayKey(key).toLocaleDateString("en-GB", { month: "short" });
 
   return (
@@ -303,17 +312,22 @@ function DayGrid({ report, rows }: { report: Report; rows: DayRow[] }) {
             </tr>
             <tr>
               <th className="whitespace-nowrap pr-2 text-left font-semibold">Warning shown</th>
-              {rows.map((r) => (
-                <td key={r.day} className={`${cell} ${hasWarning(r) ? "bg-red-700 font-bold text-white" : ""}`}>
-                  {hasWarning(r) ? "!" : ""}
-                </td>
-              ))}
+              {rows.map((r) => {
+                const lv = levelOn.get(r.day);
+                const cls = lv === "red" ? "bg-red-700 font-bold text-white" : lv === "amber" ? "bg-amber-300 font-bold text-gray-900" : "";
+                return (
+                  <td key={r.day} className={`${cell} ${cls}`}>
+                    {lv === "red" ? "!" : lv === "amber" ? "•" : ""}
+                  </td>
+                );
+              })}
             </tr>
           </tbody>
         </table>
       </div>
       <p className="mt-1 text-xs text-gray-700">
-        ■ reported that day (number = times, or highest °F for fever) · ▨ no check-in · ! red warning screen shown
+        ■ reported that day (number = times, or highest °F for fever) · ▨ no check-in · ! red warning (urgent) · • amber
+        (call today)
       </p>
     </section>
   );

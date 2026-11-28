@@ -286,6 +286,11 @@ function findTemperature(tokens: Token[]): number | null {
 
 type FoundSymptom = { name: SymptomName; first: number; spans: Match[]; count: number | null };
 
+// "बहुत तेज़ दर्द", "severe pain": she says it is very bad (up to 2 words before the symptom).
+const SEVERE_WORDS = new Set(
+  ["बहुत", "तेज", "तेज़", "ज्यादा", "ज़्यादा", "भयानक", "असहनीय", "बेहद", "very", "severe", "terrible", "unbearable", "bad"].map(normalize),
+);
+
 function findSymptoms(tokens: Token[]): Symptom[] {
   const byName = new Map<SymptomName, FoundSymptom>();
   for (const [name, list] of SYMPTOM_KEYWORDS) {
@@ -324,12 +329,16 @@ function findSymptoms(tokens: Token[]): Symptom[] {
 
   return [...byName.values()]
     .sort((a, b) => a.first - b.first)
-    .map((s) => ({
-      name: s.name,
-      count: s.count,
-      words: herWords(tokens, s.spans[0].start, s.spans[0].end),
-      severity: null, // the keyword parser does not judge severity
-    }));
+    .map((s) => {
+      const start = s.spans[0].start;
+      const severe = [start - 1, start - 2].some((k) => k >= 0 && SEVERE_WORDS.has(tokens[k].norm));
+      return {
+        name: s.name,
+        count: s.count,
+        words: herWords(tokens, s.spans[0].start, s.spans[0].end),
+        severity: severe ? ("severe" as const) : null, // only when she says so herself
+      };
+    });
 }
 
 function sentenceEnd(tokens: Token[], from: number): number {

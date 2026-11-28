@@ -139,6 +139,7 @@ export type WarningLog = {
   checkInId: string;
   reasons: WarningReason[];
   callTappedAt: string[]; // every tap of the Call button on this red screen
+  level?: "red" | "amber"; // missing in older records = red
 };
 
 export type CallLog = {
@@ -152,8 +153,8 @@ export function loadWarnings(): WarningLog[] {
   return Array.isArray(list) ? (list as WarningLog[]) : [];
 }
 
-export function logWarning(checkInId: string, reasons: WarningReason[]): WarningLog {
-  const log: WarningLog = { id: newId(), at: new Date().toISOString(), checkInId, reasons, callTappedAt: [] };
+export function logWarning(checkInId: string, reasons: WarningReason[], level: "red" | "amber" = "red"): WarningLog {
+  const log: WarningLog = { id: newId(), at: new Date().toISOString(), checkInId, reasons, callTappedAt: [], level };
   write(KEYS.warnings, [...loadWarnings(), log]);
   return log;
 }
