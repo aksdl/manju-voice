@@ -7,8 +7,11 @@
 
 let voicesReady: Promise<SpeechSynthesisVoice[]> | null = null;
 let liveUtterances: SpeechSynthesisUtterance[] = []; // keep references (Chrome may drop unreferenced ones)
-let pendingLines: string[] | null = null;
+let pending: { lines: string[]; onDone?: () => void; gen: number } | null = null;
 let gestureListenerAttached = false;
+// Goes up on every speak() / stopSpeaking(). An onDone only fires if nothing newer has started,
+// so a cancelled line never triggers what was meant to follow it.
+let generation = 0;
 
 export function ttsSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
@@ -32,22 +35,39 @@ function pickHindiVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | 
   return hindi.find((v) => v.lang.toLowerCase().replace("_", "-") === "hi-in") ?? hindi[0] ?? null;
 }
 
-async function speakNow(lines: string[]): Promise<void> {
+async function speakNow(lines: string[], gen: number, onDone?: () => void): Promise<void> {
   const synth = window.speechSynthesis;
   synth.cancel();
   liveUtterances = [];
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (gen === generation) onDone?.();
+  };
   const voices = await loadVoices();
+  if (gen !== generation) return; // something newer was spoken meanwhile
   const voice = pickHindiVoice(voices);
   // Voices are known but none is Hindi: an English voice would garble Devanagari. Text stays on screen.
-  if (voices.length > 0 && !voice) return;
-  for (const line of lines) {
+  if (voices.length > 0 && !voice) {
+    finish();
+    return;
+  }
+  lines.forEach((line, i) => {
     const u = new SpeechSynthesisUtterance(line);
     u.lang = "hi-IN";
     if (voice) u.voice = voice;
     u.rate = 0.9; // a little slower, easier to follow
+    if (i === lines.length - 1) {
+      u.onend = finish;
+      u.onerror = finish;
+    }
     liveUtterances.push(u);
     synth.speak(u);
-  }
+  });
+  // Chrome sometimes never fires onend; never leave the flow waiting.
+  const chars = lines.reduce((n, l) => n + l.length, 0);
+  setTimeout(finish, chars * 150 + 5000);
 }
 
 function hasUserActivation(): boolean {
@@ -57,29 +77,34 @@ function hasUserActivation(): boolean {
 
 /**
  * Speak Hindi lines in order (replaces anything currently being spoken).
+ * onDone runs when the last line finishes (or at once if the browser cannot speak Hindi),
+ * but not if something else is spoken or listening starts first.
  * Chrome blocks speech until the user has touched the page once, so on a fresh page
  * load the lines wait for the first tap anywhere.
  */
-export function speak(lines: string | string[]): void {
-  if (!ttsSupported()) return;
+export function speak(lines: string | string[], onDone?: () => void): void {
+  const gen = ++generation;
   const list = (Array.isArray(lines) ? lines : [lines]).filter((l) => l.trim() !== "");
-  if (list.length === 0) return;
-
-  if (hasUserActivation()) {
-    pendingLines = null;
-    void speakNow(list);
+  if (!ttsSupported() || list.length === 0) {
+    if (onDone) setTimeout(() => gen === generation && onDone(), 0);
     return;
   }
-  pendingLines = list;
+
+  if (hasUserActivation()) {
+    pending = null;
+    void speakNow(list, gen, onDone);
+    return;
+  }
+  pending = { lines: list, onDone, gen };
   if (!gestureListenerAttached) {
     gestureListenerAttached = true;
     document.addEventListener(
       "pointerdown",
       () => {
         gestureListenerAttached = false;
-        const queued = pendingLines;
-        pendingLines = null;
-        if (queued) void speakNow(queued);
+        const queued = pending;
+        pending = null;
+        if (queued && queued.gen === generation) void speakNow(queued.lines, queued.gen, queued.onDone);
       },
       { once: true, capture: true },
     );
@@ -87,7 +112,8 @@ export function speak(lines: string | string[]): void {
 }
 
 export function stopSpeaking(): void {
-  pendingLines = null;
+  generation++;
+  pending = null;
   if (ttsSupported()) window.speechSynthesis.cancel();
   liveUtterances = [];
 }

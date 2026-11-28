@@ -1,7 +1,7 @@
 "use client";
 
-// Single-page state machine. Session 2: setup → home (with live mic).
-// Listen → readback → saved / warning arrive in sessions 3–4.
+// Single-page state machine: setup → home. The check-in flow (listen → readback → saved)
+// lives in Home.tsx; the warning screen arrives in session 4.
 
 import { useEffect, useState } from "react";
 import { loadProfile, loadSettings, saveProfile, saveSettings, type Profile } from "@/lib/storage";

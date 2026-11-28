@@ -2,6 +2,7 @@
 // private mode, full storage or bad JSON must never crash the app.
 
 import type { Gender } from "./strings/hi";
+import type { ParsedEntry } from "./parser/types";
 
 export type Profile = {
   caregiverName: string;
@@ -21,6 +22,7 @@ const KEYS = {
   settings: "manju.settings",
   thermometerTipDone: "manju.thermometerTipDone",
   lastDailyQuestion: "manju.lastDailyQuestion",
+  checkIns: "manju.checkIns",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -88,4 +90,29 @@ export function takeDailyQuestionDue(): boolean {
   if (read<string>(KEYS.lastDailyQuestion, "") === today) return false;
   write(KEYS.lastDailyQuestion, today);
   return true;
+}
+
+// ---------- Check-ins (saved only after she confirms the readback) ----------
+
+export type CheckIn = {
+  id: string;
+  at: string; // ISO date and time it was saved
+  transcript: string; // what she said, as recognised
+  entry: ParsedEntry;
+};
+
+export function loadCheckIns(): CheckIn[] {
+  const list = read<unknown>(KEYS.checkIns, []);
+  return Array.isArray(list) ? (list as CheckIn[]) : [];
+}
+
+export function addCheckIn(transcript: string, entry: ParsedEntry): CheckIn {
+  const checkIn: CheckIn = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: new Date().toISOString(),
+    transcript,
+    entry,
+  };
+  write(KEYS.checkIns, [...loadCheckIns(), checkIn]);
+  return checkIn;
 }

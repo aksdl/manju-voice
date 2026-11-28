@@ -1,0 +1,376 @@
+// Built-in keyword parser (no API key needed). CLAUDE.md section 6.
+//
+// Chrome's hi-IN recognition returns Devanagari, so Devanagari keywords come first,
+// romanized ones are a backup. Text and keywords are normalized the same way before matching.
+//
+// Safety choices:
+// - No "negation" handling: "खून नहीं रुक रहा" (bleeding won't stop) contains नहीं but is a red flag.
+//   The parser would rather over-detect; the readback lets her say नहीं and correct it.
+// - "नहीं रही" only means death when it comes right after a person word (अम्मा नहीं रहीं),
+//   so "भूख नहीं रही" (no appetite left) never triggers the death rule.
+//
+// This file must stay free of runtime imports (type-only imports are fine), so the
+// Node test runner can load it directly.
+
+import type { ParsedEntry, Symptom, SymptomName } from "./types";
+
+export const MAX_PARSE_CHARS = 500;
+
+// ---------- Normalization ----------
+
+const NUKTA = /़/g;
+const CHANDRABINDU = /ँ/g;
+const ANUSVARA = "ं";
+
+/** Remove nukta, chandrabindu → anusvara, Devanagari digits → 0-9, lowercase, collapse spaces. */
+export function normalize(text: string): string {
+  return text
+    .normalize("NFD") // splits precomposed nukta letters (e.g. ज़) into letter + nukta
+    .replace(NUKTA, "")
+    .replace(CHANDRABINDU, ANUSVARA)
+    .normalize("NFC")
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966))
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Common spelling variants from speech recognition, mapped to one form.
+const ALIASES: Record<string, string> = {
+  नही: "नहीं",
+  nahin: "nahi",
+  nhi: "nahi",
+  nahee: "nahi",
+};
+
+function normalizeWord(word: string): string {
+  // Strip punctuation at the ends (keeps "101.2" intact).
+  const w = normalize(word).replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, "");
+  return ALIASES[w] ?? w;
+}
+
+type Token = {
+  orig: string; // her word, exactly as recognised
+  norm: string; // normalized, for matching
+  endsSentence: boolean;
+};
+
+function tokenize(text: string): Token[] {
+  return text
+    .replace(/[-–—]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((orig) => ({
+      orig,
+      norm: normalizeWord(orig),
+      endsSentence: /[।॥?!.]["'”’)]*$/.test(orig),
+    }))
+    .filter((t) => t.norm !== "");
+}
+
+/** Join her original words, trimming punctuation at the ends. */
+function herWords(tokens: Token[], start: number, end: number): string {
+  return tokens
+    .slice(start, end)
+    .map((t) => t.orig)
+    .join(" ")
+    .replace(/^[\s,।॥?!.;:"'“”‘’()]+|[\s,।॥?!.;:"'“”‘’()]+$/g, "");
+}
+
+// ---------- Phrase matching ----------
+
+type Phrase = string[]; // normalized tokens
+
+const phrase = (s: string): Phrase => normalize(s).split(" ");
+const phrases = (list: string[]): Phrase[] => list.map(phrase);
+
+const isDevanagari = (s: string) => /[ऀ-ॿ]/.test(s);
+
+/**
+ * Does `p` match the tokens starting at i?
+ * loose: a Devanagari keyword word (3+ chars) may sit inside a longer word (सिरदर्द ⊃ दर्द),
+ *        a romanized one may start a longer word (vomiting ⊃ vomit). Short words must match exactly.
+ */
+function matchAt(tokens: Token[], i: number, p: Phrase, loose: boolean): boolean {
+  if (i + p.length > tokens.length) return false;
+  return p.every((kw, j) => {
+    const t = tokens[i + j].norm;
+    if (t === kw) return true;
+    if (!loose || kw.length < 3) return false;
+    return isDevanagari(kw) ? t.includes(kw) : t.startsWith(kw);
+  });
+}
+
+type Match = { start: number; end: number }; // end is exclusive
+
+function findAll(tokens: Token[], list: Phrase[], loose: boolean): Match[] {
+  const found: Match[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    for (const p of list) {
+      if (matchAt(tokens, i, p, loose)) {
+        found.push({ start: i, end: i + p.length });
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+// ---------- Keyword lists (written naturally, normalized at load) ----------
+
+const SYMPTOM_KEYWORDS: [SymptomName, Phrase[]][] = [
+  ["vomiting", phrases(["उल्टी", "उलटी", "उल्टियां", "उल्टियों", "उलटियां", "ulti", "vomit"])],
+  [
+    "eating",
+    phrases([
+      "खाना नहीं",
+      "कुछ नहीं खाया",
+      "कुछ भी नहीं खाया",
+      "खाया नहीं",
+      "कम खाया",
+      "भूख नहीं",
+      "khana nahi",
+      "bhookh nahi",
+      "bhook nahi",
+    ]),
+  ],
+  ["weakness", phrases(["कमजोरी", "कमजोर", "थकान", "kamzori", "weakness"])],
+  ["pain", phrases(["दर्द", "dard", "pain"])],
+  ["sleep", phrases(["नींद नहीं", "neend nahi"])],
+  ["mouth_sores", phrases(["छाले", "छाला", "chhale"])],
+  ["diarrhoea", phrases(["दस्त", "loose motion", "dast"])],
+  ["fever", phrases(["बुखार", "bukhar", "fever"])],
+  [
+    "breathlessness",
+    phrases(["सांस फूल", "सांस की तकलीफ", "सांस लेने में तकलीफ", "सांस नहीं", "saans", "breathless"]),
+  ],
+  ["bleeding", phrases(["खून", "khoon", "blood"])],
+  ["confusion", phrases(["बेहोश", "होश नहीं", "पहचान नहीं", "बहुत नींद में"])],
+];
+
+// Symptoms that are usually counted ("तीन बार उल्टी").
+const COUNTABLE: SymptomName[] = ["vomiting", "diarrhoea", "bleeding"];
+
+const NUMBER_WORDS: Record<string, number> = Object.fromEntries(
+  Object.entries({
+    एक: 1,
+    दो: 2,
+    तीन: 3,
+    चार: 4,
+    पांच: 5,
+    छह: 6,
+    "छः": 6,
+    सात: 7,
+    आठ: 8,
+    नौ: 9,
+    दस: 10,
+  }).map(([w, n]) => [normalize(w), n]),
+);
+
+const TIMES_WORDS = new Set(["बार", "bar", "baar", "times", "दफा"].map(normalize));
+const POINT_WORDS = new Set(["पॉइंट", "प्वाइंट", "पॉइन्ट", "पाइंट", "point", "दशमलव"].map(normalize));
+
+const MEDICINE_NOUNS = phrases(["गोली", "गोलियां", "गोलियों", "दवा", "दवाई", "goli", "dawa", "dawai", "medicine", "tablet"]);
+
+// After a medicine word. `keep`: the phrase itself is part of her reason ("भूल गई").
+const MEDICINE_TRIGGERS: { p: Phrase; keep: boolean }[] = [
+  ...["ली", "लिया", "लीं", "दी", "दिया", "दीं", "खाई", "खाया", "खाईं", "खिलाई", "खिलाया", "li", "di", "khayi", "khai"].flatMap(
+    (verb) => [
+      { p: phrase(`नहीं ${verb}`), keep: false },
+      { p: phrase(`${verb} नहीं`), keep: false },
+      { p: phrase(`nahi ${verb}`), keep: false },
+    ],
+  ),
+  ...["भूल गई", "भूल गईं", "भूल गए", "भूल गया", "bhool gayi", "bhool gai", "छूट गई", "छूट गया", "मना कर", "मना किया"].map(
+    (s) => ({ p: phrase(s), keep: true }),
+  ),
+];
+const MEDICINE_WINDOW = 6; // trigger must start within this many words after the medicine word
+
+// Death. "Strong" phrases mean death on their own; "weak" ones only right after a person word.
+const DEATH_STRONG = phrases(["गुजर गई", "गुजर गईं", "गुजर गए", "गुजर गया", "देहांत", "guzar gayi", "guzar gai"]);
+const DEATH_WEAK = phrases(["नहीं रहीं", "नहीं रही", "नहीं रहे", "मर गई", "मर गईं", "मर गए", "मर गया", "nahi rahi", "nahi rahe"]);
+const PERSON_WORDS = new Set(
+  [
+    "अम्मा", "अम्मी", "मां", "माता", "माताजी", "मम्मी", "मम्मीजी", "पापा", "पिता", "पिताजी", "बाबूजी",
+    "बाबू", "दादी", "दादा", "नानी", "नाना", "सास", "ससुर", "वो", "वह", "वे",
+    "amma", "ammi", "maa", "mummy", "papa",
+  ].map(normalize),
+);
+const FILLER_WORDS = new Set(["अब", "तो", "जी", "भी", "आज", "कल", "रात", "सुबह", "शाम", "दोपहर", "ab", "to", "ji"].map(normalize));
+
+const QUESTION_WORDS = new Set(["क्या", "कैसे", "कब", "कौन", "क्यों", "kya", "kaise"].map(normalize));
+
+const TIME_WORDS = new Set(
+  [
+    "कल", "परसों", "सुबह", "रात", "शाम", "दोपहर", "आज", "दिन", "दिनों", "हफ्ते", "हफ्तों", "हफ्ता",
+    "महीने", "घंटे", "घंटों", "kal", "parso", "subah", "raat", "din",
+  ].map(normalize),
+);
+const SINCE_WORDS = new Set(["से", "se"].map(normalize));
+
+// ---------- Pieces ----------
+
+function numberValue(norm: string): number | null {
+  if (/^\d+$/.test(norm)) return Number(norm);
+  return NUMBER_WORDS[norm] ?? null;
+}
+
+function findTemperature(tokens: Token[]): number | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const m = /^(\d{2,3})(?:\.(\d+))?/.exec(tokens[i].norm);
+    if (!m) continue;
+    let value = Number(m[2] ? `${m[1]}.${m[2]}` : m[1]);
+    // "101 पॉइंट 2" → 101.2
+    if (!m[2] && POINT_WORDS.has(tokens[i + 1]?.norm ?? "") && /^\d+$/.test(tokens[i + 2]?.norm ?? "")) {
+      value = Number(`${m[1]}.${tokens[i + 2].norm}`);
+    }
+    if (TIMES_WORDS.has(tokens[i + 1]?.norm ?? "")) continue; // "100 बार" is a count, not a temperature
+    if (value >= 90 && value <= 110) return value;
+  }
+  return null;
+}
+
+type FoundSymptom = { name: SymptomName; first: number; spans: Match[]; count: number | null };
+
+function findSymptoms(tokens: Token[]): Symptom[] {
+  const byName = new Map<SymptomName, FoundSymptom>();
+  for (const [name, list] of SYMPTOM_KEYWORDS) {
+    const matches = findAll(tokens, list, true);
+    if (matches.length > 0) byName.set(name, { name, first: matches[0].start, spans: matches, count: null });
+  }
+
+  // Counts: "तीन बार" / "3 बार" goes to the nearest countable symptom within 4 words.
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    const n = numberValue(tokens[i].norm);
+    if (n === null || n < 1 || n > 50 || !TIMES_WORDS.has(tokens[i + 1].norm)) continue;
+    let best: { s: FoundSymptom; span: Match; dist: number } | null = null;
+    for (const s of byName.values()) {
+      if (!COUNTABLE.includes(s.name)) continue;
+      for (const span of s.spans) {
+        const dist = span.end <= i ? i - span.end : span.start - (i + 2);
+        if (dist >= 0 && dist <= 4 && (!best || dist < best.dist)) best = { s, span, dist };
+      }
+    }
+    if (best) {
+      best.s.count = Math.max(best.s.count ?? 0, n);
+      best.s.spans = [{ start: Math.min(best.span.start, i), end: Math.max(best.span.end, i + 2) }];
+    }
+  }
+
+  return [...byName.values()]
+    .sort((a, b) => a.first - b.first)
+    .map((s) => ({
+      name: s.name,
+      count: s.count,
+      words: herWords(tokens, s.spans[0].start, s.spans[0].end),
+      severity: null, // the keyword parser does not judge severity
+    }));
+}
+
+function sentenceEnd(tokens: Token[], from: number): number {
+  for (let k = from; k < tokens.length; k++) if (tokens[k].endsSentence) return k + 1;
+  return tokens.length;
+}
+
+function findMissedDoses(tokens: Token[]): { taken: boolean; reason: string | null }[] {
+  const doses: { taken: boolean; reason: string | null }[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const noun = MEDICINE_NOUNS.find((p) => matchAt(tokens, i, p, true));
+    if (!noun) {
+      i++;
+      continue;
+    }
+    let found = false;
+    for (let j = i + noun.length; j <= i + noun.length + MEDICINE_WINDOW && j < tokens.length; j++) {
+      const trig = MEDICINE_TRIGGERS.find((t) => matchAt(tokens, j, t.p, false));
+      if (!trig) continue;
+      const end = sentenceEnd(tokens, j + trig.p.length - 1);
+      const reasonStart = trig.keep ? j : j + trig.p.length;
+      const reason = herWords(tokens, reasonStart, end);
+      doses.push({ taken: false, reason: reason === "" ? null : reason });
+      i = j + trig.p.length;
+      found = true;
+      break;
+    }
+    if (!found) i++;
+  }
+  return doses;
+}
+
+function findDeath(tokens: Token[], patientTerm: string): boolean {
+  if (findAll(tokens, DEATH_STRONG, false).length > 0) return true;
+  for (const m of findAll(tokens, DEATH_WEAK, false)) {
+    let k = m.start - 1;
+    while (k >= 0 && FILLER_WORDS.has(tokens[k].norm)) k--;
+    if (k >= 0 && (PERSON_WORDS.has(tokens[k].norm) || tokens[k].norm === patientTerm)) return true;
+  }
+  return false;
+}
+
+/** Her words for "since when", e.g. "कल से", "दो दिन से" — the one nearest to दस्त. */
+function findDiarrhoeaSince(tokens: Token[]): string | null {
+  const diarrhoea = findAll(tokens, SYMPTOM_KEYWORDS.find(([n]) => n === "diarrhoea")![1], true);
+  let best: { text: string; dist: number } | null = null;
+  for (let k = 0; k < tokens.length; k++) {
+    if (!SINCE_WORDS.has(tokens[k].norm)) continue;
+    let start = k;
+    let hasTimeWord = false;
+    while (start - 1 >= 0 && k - start < 3) {
+      const w = tokens[start - 1].norm;
+      if (TIME_WORDS.has(w)) hasTimeWord = true;
+      else if (numberValue(w) === null) break;
+      start--;
+    }
+    if (!hasTimeWord) continue;
+    const dist = Math.min(...diarrhoea.map((d) => Math.abs(d.start - k)));
+    if (!best || dist < best.dist) best = { text: herWords(tokens, start, k + 1), dist };
+  }
+  return best?.text ?? null;
+}
+
+// ---------- Main ----------
+
+export type ParseOptions = {
+  patientTerm?: string; // what she calls the patient, also counted as a person word
+};
+
+export function parseKeywords(text: string, options: ParseOptions = {}): ParsedEntry {
+  const tokens = tokenize(text);
+
+  const symptoms = findSymptoms(tokens);
+  const temperatureF = findTemperature(tokens);
+  const medicines = findMissedDoses(tokens);
+  const patientDied = findDeath(tokens, options.patientTerm ? normalizeWord(options.patientTerm) : "");
+  const diarrhoeaSince = symptoms.some((s) => s.name === "diarrhoea") ? findDiarrhoeaSince(tokens) : null;
+
+  const foundSomething = symptoms.length > 0 || temperatureF !== null || medicines.length > 0 || patientDied;
+  const isQuestion = !foundSomething && tokens.length > 0 && QUESTION_WORDS.has(tokens[0].norm);
+
+  return {
+    symptoms,
+    temperatureF,
+    medicines,
+    diarrhoeaSince,
+    isQuestion,
+    patientDied,
+    unclear: !foundSomething && !isQuestion,
+    source: "keyword",
+  };
+}
+
+const NO_WORDS = new Set(["नहीं", "ना", "न", "गलत", "nahi", "na", "no", "galat", "wrong"].map(normalize));
+const YES_WORDS = new Set(
+  ["हां", "हा", "हाँ", "जी", "सही", "ठीक", "बिल्कुल", "हम्म", "haan", "han", "ha", "haa", "yes", "ok", "okay", "sahi", "theek"].map(
+    normalize,
+  ),
+);
+
+/** Spoken answer to "सही है?": "yes", "no", or null if neither. "सही नहीं" counts as no. */
+export function parseYesNo(text: string): "yes" | "no" | null {
+  const words = tokenize(text).map((t) => t.norm);
+  if (words.some((w) => NO_WORDS.has(w))) return "no";
+  if (words.some((w) => YES_WORDS.has(w))) return "yes";
+  return null;
+}

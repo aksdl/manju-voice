@@ -30,6 +30,25 @@ export const enHints = {
   sorry: "I am very sorry.",
 } as const;
 
+// English hints for the readback item labels (same keys as readbackLabels in hi.ts).
+export const enReadbackLabels = {
+  vomiting: "Vomiting",
+  vomitingCount: "Vomiting ({n} times)",
+  eatingNone: "Did not eat",
+  eatingLess: "Ate less",
+  weakness: "Weakness",
+  pain: "Pain",
+  sleep: "Could not sleep",
+  mouth_sores: "Mouth sores",
+  diarrhoea: "Diarrhoea",
+  fever: "Fever",
+  feverTemp: "Fever ({n} °F)",
+  breathlessness: "Trouble breathing",
+  bleeding: "Bleeding",
+  confusion: "Very sleepy or fainting",
+  missedDose: "Missed dose ({reason})",
+} as const;
+
 // English for the screen labels: shown as hints under the Hindi in `hiUi` (hi.ts),
 // plus a few English-only lines (demo hint for judges, hints toggle, build-step note).
 export const ui = {

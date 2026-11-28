@@ -24,4 +24,8 @@ All optional. See `.env.example`. To use them, copy it to `.env` and fill in rea
 
 `GET /api/health` shows which optional features are active, e.g. `{"llm":false,"sarvam":false}`.
 
+## Tests
+
+`npm test` runs the keyword parser tests (Node 22.18 or newer; no extra packages).
+
 _Demo script, safety note and privacy note: coming in later build sessions._
