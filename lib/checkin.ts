@@ -1,9 +1,13 @@
-// Check-in helpers used by the Home screen: understand what she said, and build the readback.
+// Check-in helpers used by the Home screen: understand what she said, and build the lines
+// she hears and sees (readback, follow-up questions, red screen). Only section-7 strings.
 
 import { fill, hi, readbackLabels } from "./strings/hi";
-import { enHints, enReadbackLabels } from "./strings/en";
+import { enHints, enReadbackLabels, patientTermEn } from "./strings/en";
 import { MAX_PARSE_CHARS, normalize, parseKeywords } from "./parser/keywords";
 import type { ParsedEntry } from "./parser/types";
+import type { Question } from "./followup";
+import type { WarningReason } from "./rules";
+import type { Profile } from "./storage";
 
 function looksLikeEntry(x: unknown): x is ParsedEntry {
   const e = x as ParsedEntry;
@@ -85,4 +89,64 @@ export function readbackLine(entry: ParsedEntry): { hi: string; en: string } {
     hi: fill(hi.readback, { items: items(entry, readbackLabels).join(", ") }),
     en: fill(enHints.readback, { items: items(entry, enReadbackLabels).join(", ") }),
   };
+}
+
+export type Line = { hi: string; en: string };
+
+function vars(profile: Profile) {
+  return {
+    hi: { name: profile.caregiverName, patient: profile.patientTerm },
+    en: { name: profile.caregiverName, patient: patientTermEn(profile.patientTerm) },
+  };
+}
+
+/** The follow-up question to show and speak. */
+export function questionLine(q: Question, entry: ParsedEntry, profile: Profile): Line {
+  const v = vars(profile);
+  switch (q) {
+    case "tempConfirm":
+      return { hi: fill(hi.tempConfirm, { n: entry.temperatureF ?? "" }), en: fill(enHints.tempConfirm, { n: entry.temperatureF ?? "" }) };
+    case "tempInvalid":
+      return { hi: hi.tempInvalid, en: enHints.tempInvalid };
+    case "feverNoNumber":
+      return { hi: fill(hi.feverNoNumber[profile.patientGender], v.hi), en: fill(enHints.feverNoNumber, v.en) };
+    case "diarrhoeaSince":
+      return { hi: hi.diarrhoeaSince, en: enHints.diarrhoeaSince };
+  }
+}
+
+/** What she hears after saving when there is no warning. */
+export function savedLine(entry: ParsedEntry, profile: Profile): Line {
+  const v = vars(profile);
+  const thanks = { hi: fill(hi.thanks, v.hi), en: fill(enHints.thanks, v.en) };
+  if (!entry.medicines.some((m) => !m.taken)) return thanks;
+  // Missed dose: "ठीक है, मैंने लिख लिया।" — never a scolding word.
+  return { hi: `${hi.missedDoseAck} ${thanks.hi}`, en: `${enHints.missedDoseAck} ${thanks.en}` };
+}
+
+/** Red screen headline(s): feverWarning and/or redFlagWarning. callNow is shown separately. */
+export function warningHeadlines(reasons: WarningReason[], profile: Profile): Line[] {
+  const v = vars(profile);
+  const lines: Line[] = [];
+  if (reasons.some((r) => r.kind === "fever")) {
+    lines.push({ hi: fill(hi.feverWarning, v.hi), en: fill(enHints.feverWarning, v.en) });
+  }
+  if (reasons.some((r) => r.kind !== "fever")) lines.push({ hi: hi.redFlagWarning, en: enHints.redFlagWarning });
+  return lines;
+}
+
+/** What she reported that triggered the red screen, e.g. "बुखार (101 डिग्री)", "दस्त (कल से)". */
+export function warningItems(reasons: WarningReason[]): Line[] {
+  return reasons.map((r) => {
+    switch (r.kind) {
+      case "fever":
+        return { hi: fill(readbackLabels.feverTemp, { n: r.temperatureF }), en: fill(enReadbackLabels.feverTemp, { n: r.temperatureF }) };
+      case "diarrhoea":
+        return { hi: `${readbackLabels.diarrhoea} (${r.since})`, en: `${enReadbackLabels.diarrhoea} (${r.since})` };
+      case "symptom": {
+        const key = r.name as keyof typeof readbackLabels;
+        return { hi: readbackLabels[key] ?? r.name, en: enReadbackLabels[key] ?? r.name };
+      }
+    }
+  });
 }

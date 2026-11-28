@@ -330,6 +330,42 @@ function findDiarrhoeaSince(tokens: Token[]): string | null {
   return best?.text ?? null;
 }
 
+/** Her answer to "दस्त कब से हो रहे हैं?": the "since when" words in it, e.g. "कल से". */
+export function parseSince(text: string): string | null {
+  return findDiarrhoeaSince(tokenize(text));
+}
+
+const HOUR_WORDS = new Set(["घंटे", "घंटों", "घंटा", "ghante", "ghanta", "hour", "hours"].map(normalize));
+const DAY_WORDS = new Set(["दिन", "दिनों", "din", "dino", "day", "days"].map(normalize));
+const WEEK_WORDS = new Set(["हफ्ते", "हफ्तों", "हफ्ता", "सप्ताह", "hafte", "hafta", "week", "weeks"].map(normalize));
+const MONTH_WORDS = new Set(["महीने", "महीनों", "महीना", "mahine", "mahina", "month", "months"].map(normalize));
+const DAY_BEFORE_YESTERDAY = new Set(["परसों", "parso", "parson"].map(normalize));
+const YESTERDAY = new Set(["कल", "kal", "yesterday"].map(normalize));
+const SAME_DAY = new Set(["आज", "सुबह", "दोपहर", "शाम", "रात", "aaj", "subah", "raat", "today", "morning", "night"].map(normalize));
+
+/**
+ * Rough number of hours in her "since when" words, or null if we can't tell.
+ * Leans long when unsure, because this only decides whether to show a warning:
+ * - "कल से" (since yesterday) → 36: CLAUDE.md section 8 gives it as an example of over 24 hours.
+ * - "दिनों से" with no number → 2 days; "कई घंटों से" → 6 hours.
+ * - "आज/सुबह/रात से" → 12 (same day or last night).
+ */
+export function sinceHours(since: string): number | null {
+  const words = tokenize(since).map((t) => t.norm);
+  const before = (i: number) => (i > 0 ? numberValue(words[i - 1]) : null);
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (HOUR_WORDS.has(w)) return before(i) ?? 6;
+    if (DAY_WORDS.has(w)) return (before(i) ?? 2) * 24;
+    if (WEEK_WORDS.has(w)) return (before(i) ?? 1) * 24 * 7;
+    if (MONTH_WORDS.has(w)) return (before(i) ?? 1) * 24 * 30;
+  }
+  if (words.some((w) => DAY_BEFORE_YESTERDAY.has(w))) return 60;
+  if (words.some((w) => YESTERDAY.has(w))) return 36;
+  if (words.some((w) => SAME_DAY.has(w))) return 12;
+  return null;
+}
+
 // ---------- Main ----------
 
 export type ParseOptions = {

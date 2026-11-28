@@ -1,0 +1,70 @@
+// Warning rule tests. Run: npm test
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseKeywords, parseSince, sinceHours } from "./parser/keywords.ts";
+import { checkWarnings, diarrhoeaTooLong, isValidTemperature } from "./rules.ts";
+
+const kinds = (text: string) => checkWarnings(parseKeywords(text)).map((r) => r.kind);
+
+test("101 degree fever → fever warning", () => {
+  assert.deepEqual(checkWarnings(parseKeywords("101 डिग्री बुखार")), [{ kind: "fever", temperatureF: 101 }]);
+});
+
+test("fever threshold is 100.4 °F or higher", () => {
+  assert.deepEqual(kinds("बुखार 100.4"), ["fever"]);
+  assert.deepEqual(kinds("बुखार 100.3"), []);
+  assert.deepEqual(kinds("बुखार 99"), []);
+});
+
+test("fever word without a number → no warning by itself (the app asks for the number)", () => {
+  assert.deepEqual(kinds("बुखार है"), []);
+});
+
+test("red-flag symptoms", () => {
+  assert.deepEqual(kinds("सांस लेने में तकलीफ हो रही है"), ["symptom"]);
+  assert.deepEqual(kinds("नाक से खून आया"), ["symptom"]);
+  assert.deepEqual(kinds("अम्मा बेहोश हो गईं"), ["symptom"]);
+});
+
+test("everyday symptoms → no warning", () => {
+  assert.deepEqual(kinds("आज कुछ नहीं खाया, रात में तीन बार उल्टी हुई, बहुत कमजोरी है"), []);
+});
+
+test("fever and a red flag together → both reasons", () => {
+  assert.deepEqual(kinds("102 बुखार है और सांस फूल रही है"), ["fever", "symptom"]);
+});
+
+test("diarrhoea over 24 hours → warning", () => {
+  assert.deepEqual(kinds("कल से दस्त हो रहे हैं"), ["diarrhoea"]);
+  assert.deepEqual(kinds("दो दिन से दस्त"), ["diarrhoea"]);
+  assert.deepEqual(kinds("सुबह से दस्त हो रहे हैं"), []);
+  assert.deepEqual(kinds("दस्त हो रहे हैं"), []); // no duration: the app asks
+});
+
+test("how long 'since' words mean", () => {
+  assert.equal(sinceHours("कल से"), 36);
+  assert.equal(sinceHours("कल रात से"), 36);
+  assert.equal(sinceHours("परसों से"), 60);
+  assert.equal(sinceHours("दो दिन से"), 48);
+  assert.equal(sinceHours("3 दिन से"), 72);
+  assert.equal(sinceHours("एक हफ़्ते से"), 168);
+  assert.equal(sinceHours("पांच घंटे से"), 5);
+  assert.equal(sinceHours("सुबह से"), 12);
+  assert.equal(sinceHours("पता नहीं"), null);
+  assert.equal(diarrhoeaTooLong("एक दिन से"), false); // exactly 24 h is not "over 24 hours"
+  assert.equal(diarrhoeaTooLong(null), false);
+});
+
+test("her answer to 'since when'", () => {
+  assert.equal(parseSince("कल से हो रहे हैं"), "कल से");
+  assert.equal(parseSince("दो दिन से"), "दो दिन से");
+  assert.equal(parseSince("पता नहीं"), null);
+});
+
+test("valid thermometer range is 95–107", () => {
+  assert.equal(isValidTemperature(95), true);
+  assert.equal(isValidTemperature(107), true);
+  assert.equal(isValidTemperature(94.9), false);
+  assert.equal(isValidTemperature(108), false);
+});

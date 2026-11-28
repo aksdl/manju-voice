@@ -3,6 +3,7 @@
 
 import type { Gender } from "./strings/hi";
 import type { ParsedEntry } from "./parser/types";
+import type { WarningReason } from "./rules";
 
 export type Profile = {
   caregiverName: string;
@@ -23,6 +24,9 @@ const KEYS = {
   thermometerTipDone: "manju.thermometerTipDone",
   lastDailyQuestion: "manju.lastDailyQuestion",
   checkIns: "manju.checkIns",
+  warnings: "manju.warnings",
+  calls: "manju.calls",
+  patientDied: "manju.patientDied",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -94,6 +98,8 @@ export function takeDailyQuestionDue(): boolean {
 
 // ---------- Check-ins (saved only after she confirms the readback) ----------
 
+const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 export type CheckIn = {
   id: string;
   at: string; // ISO date and time it was saved
@@ -108,11 +114,72 @@ export function loadCheckIns(): CheckIn[] {
 
 export function addCheckIn(transcript: string, entry: ParsedEntry): CheckIn {
   const checkIn: CheckIn = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: newId(),
     at: new Date().toISOString(),
     transcript,
     entry,
   };
   write(KEYS.checkIns, [...loadCheckIns(), checkIn]);
   return checkIn;
+}
+
+// ---------- Warnings and Call-button taps (section 8: log every one, with time) ----------
+
+export type WarningLog = {
+  id: string;
+  at: string; // when the red screen was shown
+  checkInId: string;
+  reasons: WarningReason[];
+  callTappedAt: string[]; // every tap of the Call button on this red screen
+};
+
+export type CallLog = {
+  at: string;
+  from: "home" | "warning";
+  warningId: string | null;
+};
+
+export function loadWarnings(): WarningLog[] {
+  const list = read<unknown>(KEYS.warnings, []);
+  return Array.isArray(list) ? (list as WarningLog[]) : [];
+}
+
+export function logWarning(checkInId: string, reasons: WarningReason[]): WarningLog {
+  const log: WarningLog = { id: newId(), at: new Date().toISOString(), checkInId, reasons, callTappedAt: [] };
+  write(KEYS.warnings, [...loadWarnings(), log]);
+  return log;
+}
+
+export function loadCalls(): CallLog[] {
+  const list = read<unknown>(KEYS.calls, []);
+  return Array.isArray(list) ? (list as CallLog[]) : [];
+}
+
+export function logCallTap(from: CallLog["from"], warningId: string | null = null): void {
+  const at = new Date().toISOString();
+  write(KEYS.calls, [...loadCalls(), { at, from, warningId }]);
+  if (warningId) {
+    write(
+      KEYS.warnings,
+      loadWarnings().map((w) => (w.id === warningId ? { ...w, callTappedAt: [...(w.callTappedAt ?? []), at] } : w)),
+    );
+  }
+}
+
+// ---------- Death rule (section 9): stop all prompts and daily questions ----------
+
+export function isPatientDied(): boolean {
+  return read<unknown>(KEYS.patientDied, null) !== null;
+}
+
+export function markPatientDied(transcript: string): void {
+  write(KEYS.patientDied, { at: new Date().toISOString(), transcript });
+}
+
+export function clearPatientDied(): void {
+  try {
+    window.localStorage.removeItem(KEYS.patientDied);
+  } catch {
+    // ignore
+  }
 }

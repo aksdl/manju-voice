@@ -1,9 +1,10 @@
 "use client";
 
 // Home and the check-in flow:
-//   home (tap mic, speak) → thinking ("समझ रही हूँ...") → readback (हाँ / नहीं) → saved, back to home.
-// Nothing is saved until she confirms the readback.
-// Warnings, temperature confirm, missed-dose reply and the full death rule come in session 4.
+//   home (tap mic, speak) → thinking ("समझ रही हूँ...")
+//     → ask (follow-up questions: temperature confirm / invalid / no number, diarrhoea since when)
+//     → readback (हाँ / नहीं) → saved → red warning screen, or "धन्यवाद…" back on home.
+// Nothing is saved until she confirms. The death rule hands over to page.tsx (Sorry screen).
 
 import { useEffect, useRef, useState } from "react";
 import { fill, hi, hiUi } from "@/lib/strings/hi";
@@ -11,32 +12,65 @@ import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
   addCheckIn,
   isThermometerTipDone,
+  logCallTap,
+  logWarning,
+  markPatientDied,
   markThermometerTipDone,
   takeDailyQuestionDue,
   type Profile,
 } from "@/lib/storage";
-import { speak, startListening, sttSupported } from "@/lib/speech";
-import { parseYesNo } from "@/lib/parser/keywords";
-import type { ParsedEntry } from "@/lib/parser/types";
-import { hasItems, parseText, readbackLine } from "@/lib/checkin";
+import { speak, startListening, stopSpeaking, sttSupported } from "@/lib/speech";
+import { parseKeywords, parseYesNo } from "@/lib/parser/keywords";
+import { checkWarnings, type WarningReason } from "@/lib/rules";
+import {
+  newDraft,
+  nextQuestion,
+  onlyTemperature,
+  withNumberAnswer,
+  withSinceAnswer,
+  type Draft,
+  type Question,
+} from "@/lib/followup";
+import {
+  hasItems,
+  parseText,
+  questionLine,
+  readbackLine,
+  savedLine,
+  warningHeadlines,
+  warningItems,
+  type Line,
+} from "@/lib/checkin";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
+import Warning from "./Warning";
 
-type Phase = "home" | "thinking" | "readback" | "sorry";
-// What the open mic is for: her check-in (home), a spoken हाँ / नहीं, or a correction after नहीं.
-type ListenFor = "checkin" | "answer" | "correction";
-type Line = { hi: string; en: string };
-type Pending = { transcript: string; entry: ParsedEntry };
+type Phase = "home" | "thinking" | "ask" | "readback" | "warning";
+// What the open mic is for.
+type ListenFor =
+  | "checkin" // her check-in, from Home
+  | "correction" // after she said नहीं to the readback
+  | "readbackAnswer" // हाँ / नहीं to the readback
+  | "tempAnswer" // हाँ / नहीं (or a new number) to "{n} डिग्री बुखार, सही है?"
+  | "number" // the thermometer number
+  | "since"; // how long the diarrhoea has lasted
+type Asking = { q: Question; line: Line };
+type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string };
+
+const listenForQuestion = (q: Question): ListenFor =>
+  q === "tempConfirm" ? "tempAnswer" : q === "diarrhoeaSince" ? "since" : "number";
 
 export default function Home({
   profile,
   hints,
   onHintsChange,
+  onPatientDied,
 }: {
   profile: Profile;
   hints: boolean;
   onHintsChange: (on: boolean) => void;
+  onPatientDied: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("home");
   const [showTip, setShowTip] = useState(false);
@@ -46,12 +80,14 @@ export default function Home({
   const [interimText, setInterimText] = useState("");
   const [message, setMessage] = useState<Line | null>(null); // last thing said to her (thanks, not heard, ...)
   const [micError, setMicError] = useState<string | null>(null);
-  const [pending, setPendingState] = useState<Pending | null>(null); // waiting for हाँ / नहीं
+  const [draft, setDraftState] = useState<Draft | null>(null); // the check-in being confirmed
+  const [asking, setAsking] = useState<Asking | null>(null);
   const [askedWhatIsWrong, setAskedWhatIsWrong] = useState(false);
+  const [warning, setWarning] = useState<ShownWarning | null>(null);
 
   const listener = useRef<{ stop: () => void } | null>(null);
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
-  const pendingRef = useRef<Pending | null>(null); // same as `pending`, readable from callbacks
+  const draftRef = useRef<Draft | null>(null); // same as `draft`, readable from callbacks
   const greeted = useRef(false);
 
   const vars = { name: profile.caregiverName, patient: profile.patientTerm };
@@ -59,9 +95,9 @@ export default function Home({
   const dailyQuestion = fill(hi.dailyQuestion[profile.patientGender], vars);
   const telHref = `tel:${profile.hospitalPhone.replace(/[^\d+]/g, "")}`;
 
-  const setPending = (p: Pending | null) => {
-    pendingRef.current = p;
-    setPendingState(p);
+  const setDraft = (d: Draft | null) => {
+    draftRef.current = d;
+    setDraftState(d);
   };
 
   // Greeting: thermometer tip (once ever, after setup), daily question (first open each day), then "tap and speak".
@@ -127,6 +163,8 @@ export default function Home({
     if (!l) {
       // No speech recognition at all → disable the mic. A one-off failed start → she can just tap again.
       if (!sttSupported()) setCanListen(false);
+      // A follow-up question must never leave her stuck: move on as if she said nothing.
+      if (purpose === "number" || purpose === "since") heard(purpose, "", null);
       return;
     }
     listener.current = l;
@@ -134,11 +172,27 @@ export default function Home({
   };
 
   const heard = (purpose: ListenFor, text: string, error: string | null) => {
-    if (purpose === "answer") {
-      const answer = text ? parseYesNo(text) : null;
-      if (answer === "yes") confirm();
-      else if (answer === "no") reject();
-      return; // nothing clear: the हाँ / नहीं buttons are still there
+    switch (purpose) {
+      case "readbackAnswer": {
+        const answer = text ? parseYesNo(text) : null;
+        if (answer === "yes") confirm();
+        else if (answer === "no") reject();
+        return; // nothing clear: the हाँ / नहीं buttons are still there
+      }
+      case "tempAnswer": {
+        // "नहीं, 102 है" → take the new number. Same number again → yes.
+        const n = text ? parseKeywords(text).temperatureF : null;
+        const current = draftRef.current?.entry.temperatureF ?? null;
+        if (n !== null && n !== current) return answerNumber(text);
+        const answer = n !== null ? "yes" : text ? parseYesNo(text) : null;
+        if (answer === "yes") tempYes();
+        else if (answer === "no") tempNo();
+        return;
+      }
+      case "number":
+        return answerNumber(text); // silence too: never stuck on a question
+      case "since":
+        return answerSince(text);
     }
     if (!text) {
       if (error && error !== "no-speech" && error !== "aborted") {
@@ -157,19 +211,16 @@ export default function Home({
     const entry = await parseText(text, profile.patientTerm);
 
     if (entry.patientDied) {
-      // Only "मुझे बहुत दुख है।" — nothing else asking for input. (Saving this and stopping
-      // daily questions across visits is session 4.)
-      setPending(null);
-      setPhase("sorry");
-      speak(hi.sorry);
+      // Death rule: nothing saved as a check-in, no more prompts. page.tsx shows only "मुझे बहुत दुख है।".
+      cancelListening();
+      setDraft(null);
+      markPatientDied(text);
+      onPatientDied();
       return;
     }
     if (hasItems(entry)) {
       // Without an LLM, a correction replaces the earlier entry. (Session 7: the LLM merges it.)
-      setPending({ transcript: text, entry });
-      setAskedWhatIsWrong(false);
-      setPhase("readback");
-      speak(readbackLine(entry).hi, () => listen("answer"));
+      proceed(newDraft(text, entry));
       return;
     }
     if (purpose === "correction") {
@@ -186,23 +237,99 @@ export default function Home({
     }
   };
 
-  const confirm = () => {
-    const p = pendingRef.current;
-    if (!p) return; // already saved (double tap)
-    cancelListening();
-    addCheckIn(p.transcript, p.entry);
-    setPending(null);
+  /** Ask one follow-up question, then listen for the answer. */
+  const ask = (q: Question, d: Draft) => {
+    const line = questionLine(q, d.entry, profile);
+    setMessage(null);
+    setAsking({ q, line });
+    setPhase("ask");
+    speak(line.hi, () => listen(listenForQuestion(q)));
+  };
+
+  /** Next step for a draft: another question, the readback, or (fever-only, confirmed) save. */
+  const proceed = (d: Draft) => {
+    setDraft(d);
+    const q = nextQuestion(d);
+    if (q) {
+      ask(q, d);
+      return;
+    }
+    setAsking(null);
+    if (d.tempConfirmed && onlyTemperature(d.entry)) {
+      save(d); // "{n} डिग्री बुखार, सही है?" → हाँ was already her confirmation
+      return;
+    }
+    setMessage(null);
     setAskedWhatIsWrong(false);
+    setPhase("readback");
+    speak(readbackLine(d.entry).hi, () => listen("readbackAnswer"));
+  };
+
+  const answerNumber = (text: string) => {
+    const d = draftRef.current;
+    if (!d) return;
+    cancelListening();
+    proceed(withNumberAnswer(d, text));
+  };
+
+  const answerSince = (text: string) => {
+    const d = draftRef.current;
+    if (!d) return;
+    cancelListening();
+    proceed(withSinceAnswer(d, text));
+  };
+
+  const tempYes = () => {
+    const d = draftRef.current;
+    if (!d || d.tempConfirmed || d.entry.temperatureF === null) return; // double tap
+    cancelListening();
+    proceed({ ...d, tempConfirmed: true });
+  };
+
+  const tempNo = () => {
+    const d = draftRef.current;
+    if (!d || d.tempConfirmed) return;
+    cancelListening();
+    ask("tempInvalid", d); // "…थर्मामीटर में जो नंबर है, वो दोबारा बताइए।"
+  };
+
+  /** Save, then run the fixed rules: red screen, or thanks. */
+  const save = (d: Draft) => {
+    if (draftRef.current !== d) return; // already saved (double tap)
+    cancelListening();
+    setDraft(null);
+    setAsking(null);
+    setAskedWhatIsWrong(false);
+    const checkIn = addCheckIn(d.transcript, d.entry);
+    const reasons = checkWarnings(d.entry);
+    if (reasons.length > 0) {
+      const log = logWarning(checkIn.id, reasons);
+      setWarning({ id: log.id, reasons, transcript: d.transcript });
+      setPhase("warning");
+      speak([...warningHeadlines(reasons, profile).map((l) => l.hi), hi.callNow]);
+      return;
+    }
     setPhase("home");
-    say({ hi: fill(hi.thanks, vars), en: fill(enHints.thanks, varsEn) });
+    say(savedLine(d.entry, profile));
+  };
+
+  const confirm = () => {
+    const d = draftRef.current;
+    if (d) save(d);
   };
 
   const reject = () => {
-    if (!pendingRef.current) return;
+    if (!draftRef.current) return;
     cancelListening();
     setMessage(null);
     setAskedWhatIsWrong(true);
     speak(hi.whatIsWrong, () => listen("correction"));
+  };
+
+  const leaveWarning = () => {
+    stopSpeaking();
+    setWarning(null);
+    setPhase("home");
   };
 
   const toggleMic = () => {
@@ -214,13 +341,32 @@ export default function Home({
     listen("checkin");
   };
 
+  /** Mic on a follow-up question: tap to answer now (e.g. before the long fever message ends). */
+  const toggleAnswerMic = () => {
+    if (!asking) return;
+    const purpose = listenForQuestion(asking.q);
+    if (listening === purpose) {
+      listener.current?.stop();
+      return;
+    }
+    listen(purpose);
+  };
+
   // ---------- Screens ----------
 
-  if (phase === "sorry") {
+  if (phase === "warning" && warning) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center p-6">
-        <HindiLine className="text-center text-[30px] font-bold" hi={hi.sorry} en={enHints.sorry} hints={hints} />
-      </main>
+      <Warning
+        headlines={warningHeadlines(warning.reasons, profile)}
+        items={warningItems(warning.reasons)}
+        transcript={warning.transcript}
+        telHref={telHref}
+        hospitalName={profile.hospitalName}
+        hospitalPhone={profile.hospitalPhone}
+        hints={hints}
+        onCall={() => logCallTap("warning", warning.id)}
+        onBack={leaveWarning}
+      />
     );
   }
 
@@ -229,6 +375,16 @@ export default function Home({
       <p lang="hi" className="rounded-2xl bg-gray-100 p-4 text-[22px]" aria-live="polite">
         {finalText} <span className="text-gray-500">{interimText}</span>
       </p>
+    ) : null;
+
+  const listeningLine =
+    listening && listening !== "checkin" ? (
+      <HindiLine
+        className="text-center text-[22px] font-semibold text-red-800"
+        hi={hi.listening}
+        en={enHints.listening}
+        hints={hints}
+      />
     ) : null;
 
   const messageBox = message ? (
@@ -283,7 +439,7 @@ export default function Home({
                 listening === "checkin" ? "bg-red-700 ring-8 ring-red-200" : "bg-blue-800"
               }`}
             >
-              <MicIcon />
+              <MicIcon size={80} />
             </button>
             <HindiLine
               className="text-center text-[24px] font-semibold"
@@ -315,24 +471,54 @@ export default function Home({
         />
       ) : null}
 
-      {phase === "readback" && pending ? (
+      {phase === "ask" && asking && draft ? (
+        <>
+          {asking.q === "tempConfirm" ? (
+            <Readback
+              line={asking.line}
+              transcript={draft.transcript}
+              askedWhatIsWrong={false}
+              hints={hints}
+              onYes={tempYes}
+              onNo={tempNo}
+            />
+          ) : (
+            <section className="flex flex-col gap-5">
+              <HindiLine className="text-[26px] font-bold leading-snug" hi={asking.line.hi} en={asking.line.en} hints={hints} />
+              <p lang="hi" className="rounded-2xl bg-gray-100 p-4 text-xl text-gray-700">
+                “{draft.transcript}”
+              </p>
+              <button
+                type="button"
+                onClick={toggleAnswerMic}
+                disabled={!canListen}
+                aria-pressed={listening === listenForQuestion(asking.q)}
+                aria-label={listening ? enHints.listening : enHints.pressAndSpeak}
+                className={`mx-auto flex h-28 w-28 items-center justify-center rounded-full text-white shadow-lg disabled:bg-gray-400 ${
+                  listening ? "bg-red-700 ring-8 ring-red-200" : "bg-blue-800"
+                }`}
+              >
+                <MicIcon size={56} />
+              </button>
+            </section>
+          )}
+          {listeningLine}
+          {liveTranscript}
+          {messageBox}
+        </>
+      ) : null}
+
+      {phase === "readback" && draft ? (
         <>
           <Readback
-            line={readbackLine(pending.entry)}
-            transcript={pending.transcript}
+            line={readbackLine(draft.entry)}
+            transcript={draft.transcript}
             askedWhatIsWrong={askedWhatIsWrong}
             hints={hints}
             onYes={confirm}
             onNo={reject}
           />
-          {listening ? (
-            <HindiLine
-              className="text-center text-[22px] font-semibold text-red-800"
-              hi={hi.listening}
-              en={enHints.listening}
-              hints={hints}
-            />
-          ) : null}
+          {listeningLine}
           {liveTranscript}
           {messageBox}
         </>
@@ -342,6 +528,7 @@ export default function Home({
 
       <a
         href={telHref}
+        onClick={() => logCallTap("home")}
         className="flex min-h-20 items-center justify-center rounded-2xl bg-red-700 px-6 text-center text-[26px] font-bold text-white"
       >
         <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName="text-white" />
@@ -368,9 +555,9 @@ export default function Home({
   );
 }
 
-function MicIcon() {
+function MicIcon({ size }: { size: number }) {
   return (
-    <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
       <path d="M5 11a7 7 0 0 0 14 0" strokeLinecap="round" />
       <path d="M12 18v4M8 22h8" strokeLinecap="round" />

@@ -1,29 +1,41 @@
 "use client";
 
-// Single-page state machine: setup → home. The check-in flow (listen → readback → saved)
-// lives in Home.tsx; the warning screen arrives in session 4.
+// Single-page state machine: setup → home (check-in flow, red screen) → sorry (death rule).
+// The check-in flow (listen → questions → readback → saved / warning) lives in Home.tsx.
 
 import { useEffect, useState } from "react";
-import { loadProfile, loadSettings, saveProfile, saveSettings, type Profile } from "@/lib/storage";
+import {
+  clearPatientDied,
+  isPatientDied,
+  loadProfile,
+  loadSettings,
+  saveProfile,
+  saveSettings,
+  type Profile,
+} from "@/lib/storage";
 import Setup from "./Setup";
 import Home from "./Home";
+import Sorry from "./Sorry";
 
-type Screen = "loading" | "setup" | "home";
+type Screen = "loading" | "setup" | "home" | "sorry";
 
 export default function Page() {
   const [screen, setScreen] = useState<Screen>("loading");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [hints, setHints] = useState(false);
+  const [announceSorry, setAnnounceSorry] = useState(false);
 
   // localStorage only exists in the browser, so read it after the first render.
   useEffect(() => {
     const p = loadProfile();
     setProfile(p);
     setHints(loadSettings().englishHints);
-    setScreen(p ? "home" : "setup");
+    // After the death rule, the app stays on the sorry screen: no greeting, no daily question.
+    setScreen(!p ? "setup" : isPatientDied() ? "sorry" : "home");
   }, []);
 
   const finishSetup = (p: Profile, englishHints: boolean) => {
+    clearPatientDied(); // a new profile starts fresh
     saveProfile(p);
     saveSettings({ englishHints });
     setProfile(p);
@@ -40,5 +52,29 @@ export default function Page() {
   if (screen === "setup" || !profile) {
     return <Setup hints={hints} onDone={(p) => finishSetup(p, hints)} onDemo={(p) => finishSetup(p, true)} />;
   }
-  return <Home profile={profile} hints={hints} onHintsChange={changeHints} />;
+  if (screen === "sorry") {
+    return (
+      <Sorry
+        hints={hints}
+        announce={announceSorry}
+        isDemo={profile.isDemo}
+        onUndo={() => {
+          clearPatientDied();
+          setAnnounceSorry(false);
+          setScreen("home");
+        }}
+      />
+    );
+  }
+  return (
+    <Home
+      profile={profile}
+      hints={hints}
+      onHintsChange={changeHints}
+      onPatientDied={() => {
+        setAnnounceSorry(true);
+        setScreen("sorry");
+      }}
+    />
+  );
 }

@@ -85,6 +85,10 @@ export const hiUi = {
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
 } as const;
 
+// TODO (needs the team's Hindi, do not invent):
+// - Label for the small "back" button at the bottom of the red warning screen.
+//   Until then the screen shows the English placeholder `ui.back` with an arrow.
+
 // What she calls the patient. "अम्मा" is from the spec; मम्मी and पापा are the
 // standard Devanagari spellings of Mummy / Papa.
 export const patientTerms = [
