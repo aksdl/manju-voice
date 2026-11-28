@@ -84,6 +84,8 @@ export const hiUi = {
   loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
   back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
+  // Shown and spoken when Chrome blocks the mic. Written by Claude Code, kept with the team's OK (28 Nov 2026).
+  micDenied: "माइक बंद है। ऊपर पते के पास ताले 🔒 पर दबाइए, माइक्रोफ़ोन चालू कीजिए, फिर पेज दोबारा खोलिए। या नीचे के बटन दबाइए।",
 } as const;
 
 // What she calls the patient. "अम्मा" is from the spec; मम्मी and पापा are the

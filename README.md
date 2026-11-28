@@ -12,6 +12,8 @@ Then open **http://localhost:3000** in **Chrome**. Use `localhost`, not a LAN IP
 
 Works fully with no API keys (browser speech + built-in parser). Keys only improve accuracy and voice quality.
 
+If the microphone is unavailable (blocked, missing, or not Chrome), the tap buttons and "Try the demo" still show the full flow.
+
 ## Optional environment variables
 
 All optional. See `.env.example`. To use them, copy it to `.env` and fill in real values; `docker compose` picks them up automatically.

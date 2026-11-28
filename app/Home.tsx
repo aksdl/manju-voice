@@ -39,14 +39,20 @@ import {
   questionLine,
   readbackLine,
   savedLine,
+  tapEntry,
   warningHeadlines,
   warningItems,
   type Line,
 } from "@/lib/checkin";
+import type { SymptomName } from "@/lib/parser/types";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
+import TapButtons from "./TapButtons";
 import Warning from "./Warning";
+
+// After this many failed check-ins in a row (silence, noise, unclear), show the tap buttons.
+const FAILURES_BEFORE_TAP_BUTTONS = 2;
 
 type Phase = "home" | "thinking" | "ask" | "readback" | "warning";
 // What the open mic is for.
@@ -81,7 +87,8 @@ export default function Home({
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
   const [message, setMessage] = useState<Line | null>(null); // last thing said to her (thanks, not heard, ...)
-  const [micError, setMicError] = useState<string | null>(null);
+  const [micBlocked, setMicBlockedState] = useState(false); // Chrome said "not-allowed"
+  const [tapFallback, setTapFallback] = useState(false); // show the tap buttons
   const [draft, setDraftState] = useState<Draft | null>(null); // the check-in being confirmed
   const [asking, setAsking] = useState<Asking | null>(null);
   const [askedWhatIsWrong, setAskedWhatIsWrong] = useState(false);
@@ -92,6 +99,8 @@ export default function Home({
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
   const draftRef = useRef<Draft | null>(null); // same as `draft`, readable from callbacks
   const greeted = useRef(false);
+  const micBlockedRef = useRef(false); // same as `micBlocked`, readable from callbacks
+  const failures = useRef(0); // failed check-ins in a row
 
   const vars = { name: profile.caregiverName, patient: profile.patientTerm };
   const varsEn = { name: profile.caregiverName, patient: patientTermEn(profile.patientTerm) };
@@ -101,6 +110,21 @@ export default function Home({
   const setDraft = (d: Draft | null) => {
     draftRef.current = d;
     setDraftState(d);
+  };
+
+  const setMicBlocked = (on: boolean) => {
+    micBlockedRef.current = on;
+    setMicBlockedState(on);
+    if (on) setTapFallback(true);
+  };
+
+  /** Can the app open the mic by itself (after a question)? */
+  const micOk = () => sttSupported() && !micBlockedRef.current;
+
+  /** A check-in that went nowhere. After two in a row, the tap buttons appear. */
+  const failedOnce = () => {
+    failures.current++;
+    if (failures.current >= FAILURES_BEFORE_TAP_BUTTONS) setTapFallback(true);
   };
 
   // Greeting: thermometer tip (once ever, after setup), daily question (first open each day), then "tap and speak".
@@ -146,7 +170,12 @@ export default function Home({
 
   const listen = (purpose: ListenFor) => {
     cancelListening();
-    setMicError(null);
+    // The mic is blocked or missing: only her own tap on the big mic button tries again.
+    // A follow-up question then moves on as if she said nothing; हाँ / नहीं stay as buttons.
+    if (purpose !== "checkin" && !micOk()) {
+      if (purpose === "number" || purpose === "since") heard(purpose, "", null);
+      return;
+    }
     const id = listenId.current;
     const l = startListening({
       onUpdate: (f, i) => {
@@ -164,7 +193,7 @@ export default function Home({
       },
     });
     if (!l) {
-      // No speech recognition at all → disable the mic. A one-off failed start → she can just tap again.
+      // No speech recognition at all → disable the mic (tap buttons show). A one-off failed start → she can tap again.
       if (!sttSupported()) setCanListen(false);
       // A follow-up question must never leave her stuck: move on as if she said nothing.
       if (purpose === "number" || purpose === "since") heard(purpose, "", null);
@@ -175,6 +204,10 @@ export default function Home({
   };
 
   const heard = (purpose: ListenFor, text: string, error: string | null) => {
+    // Chrome blocked the mic (permission denied, or the page is not on localhost / HTTPS).
+    if (!text && error === "not-allowed") setMicBlocked(true);
+    else if (text) setMicBlocked(false); // she allowed it after all
+
     switch (purpose) {
       case "readbackAnswer": {
         const answer = text ? parseYesNo(text) : null;
@@ -198,11 +231,18 @@ export default function Home({
         return answerSince(text);
     }
     if (!text) {
-      if (error && error !== "no-speech" && error !== "aborted") {
-        setMicError(error); // full mic-denied / no-support handling comes in session 6
-      } else {
-        say({ hi: hi.notHeard, en: enHints.notHeard });
+      if (purpose === "correction" && micBlockedRef.current) return startOverWithTaps();
+      if (micBlockedRef.current) {
+        // The big "mic is blocked" message is on screen; say it too (without the 🔒 symbol).
+        speak(hiUi.micDenied.replace(/\p{Extended_Pictographic}/gu, ""));
+        return;
       }
+      if (purpose === "checkin") {
+        failedOnce();
+        // No microphone found, no internet for Chrome's speech service, ...: tap buttons at once.
+        if (error && error !== "no-speech" && error !== "aborted") setTapFallback(true);
+      }
+      say({ hi: hi.notHeard, en: enHints.notHeard });
       return;
     }
     void understand(text, purpose);
@@ -222,6 +262,7 @@ export default function Home({
       return;
     }
     if (hasItems(entry)) {
+      failures.current = 0;
       // Without an LLM, a correction replaces the earlier entry. (Session 7: the LLM merges it.)
       proceed(newDraft(text, entry));
       return;
@@ -235,7 +276,9 @@ export default function Home({
     if (entry.isQuestion) {
       say({ hi: hi.dontKnow, en: enHints.dontKnow }); // never name or suggest a medicine
     } else {
-      // TODO session 6: for unclear speech, ask one short question or show the tap buttons.
+      // Unclear: save nothing, ask her to say it again, and show the tap buttons right away.
+      failedOnce();
+      setTapFallback(true);
       say({ hi: hi.notHeard, en: enHints.notHeard });
     }
   };
@@ -303,6 +346,8 @@ export default function Home({
     setDraft(null);
     setAsking(null);
     setAskedWhatIsWrong(false);
+    failures.current = 0;
+    setTapFallback(false); // still shown if the mic is blocked or missing
     const checkIn = addCheckIn(d.transcript, d.entry);
     const reasons = checkWarnings(d.entry);
     if (reasons.length > 0) {
@@ -324,9 +369,32 @@ export default function Home({
   const reject = () => {
     if (!draftRef.current) return;
     cancelListening();
+    if (!micOk()) {
+      startOverWithTaps(); // she can't speak the correction: let her tap it instead
+      return;
+    }
     setMessage(null);
     setAskedWhatIsWrong(true);
     speak(hi.whatIsWrong, () => listen("correction"));
+  };
+
+  /** नहीं without a working mic: drop the draft (nothing saved), back to Home with the tap buttons. */
+  const startOverWithTaps = () => {
+    cancelListening();
+    setDraft(null);
+    setAsking(null);
+    setAskedWhatIsWrong(false);
+    setTapFallback(true);
+    setPhase("home");
+    say({ hi: hi.whatIsWrong, en: enHints.whatIsWrong });
+  };
+
+  /** A tap button: the same flow as speaking that one word (questions → readback → save → rules). */
+  const tapSymptom = (name: SymptomName, label: string) => {
+    cancelListening();
+    setMessage(null);
+    setDemoLoaded(false);
+    proceed(newDraft(label, tapEntry(name, label)));
   };
 
   const leaveWarning = () => {
@@ -378,6 +446,9 @@ export default function Home({
       />
     );
   }
+
+  // Never stuck: no speech support, mic blocked, two failures in a row, or unclear speech.
+  const showTapButtons = !canListen || micBlocked || tapFallback;
 
   const liveTranscript =
     listening && (finalText || interimText) ? (
@@ -458,16 +529,28 @@ export default function Home({
             />
             {!canListen ? (
               <HindiLine
-                className="text-center text-lg text-gray-700"
+                className="rounded-2xl border-2 border-amber-600 bg-amber-50 p-4 text-center text-[22px] font-semibold"
                 hi={hiUi.noSpeechSupport}
                 en={ui.noSpeechSupport}
                 hints={hints}
               />
             ) : null}
+            {canListen && micBlocked ? (
+              <div role="alert" className="w-full">
+                <HindiLine
+                  className="rounded-2xl border-2 border-amber-600 bg-amber-50 p-4 text-[22px] font-semibold leading-snug"
+                  hi={hiUi.micDenied}
+                  en={ui.micDenied}
+                  hints={hints}
+                />
+              </div>
+            ) : null}
           </section>
 
           {liveTranscript}
           {messageBox}
+
+          {showTapButtons ? <TapButtons hints={hints} onTap={tapSymptom} /> : null}
         </>
       ) : null}
 
@@ -500,7 +583,7 @@ export default function Home({
               <button
                 type="button"
                 onClick={toggleAnswerMic}
-                disabled={!canListen}
+                disabled={!canListen || micBlocked}
                 aria-pressed={listening === listenForQuestion(asking.q)}
                 aria-label={listening ? enHints.listening : enHints.pressAndSpeak}
                 className={`mx-auto flex h-28 w-28 items-center justify-center rounded-full text-white shadow-lg disabled:bg-gray-400 ${
@@ -532,8 +615,6 @@ export default function Home({
           {messageBox}
         </>
       ) : null}
-
-      {micError ? <p className="text-center text-base text-gray-600">Mic error: {micError}</p> : null}
 
       <a
         href={telHref}

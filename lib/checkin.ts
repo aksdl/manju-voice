@@ -4,7 +4,7 @@
 import { fill, hi, readbackLabels } from "./strings/hi";
 import { enHints, enReadbackLabels, patientTermEn } from "./strings/en";
 import { MAX_PARSE_CHARS, normalize, parseKeywords } from "./parser/keywords";
-import type { ParsedEntry } from "./parser/types";
+import type { ParsedEntry, SymptomName } from "./parser/types";
 import type { Question } from "./followup";
 import type { WarningReason } from "./rules";
 import type { Profile } from "./storage";
@@ -21,27 +21,50 @@ function looksLikeEntry(x: unknown): x is ParsedEntry {
   );
 }
 
+/** Longest wait for /api/parse. After this, the built-in parser answers instead. */
+export const PARSE_TIMEOUT_MS = 8000;
+
 /**
- * Ask the server to understand the text. If the server can't be reached, or the text is too
- * long for it, use the same keyword parser right here in the browser — the flow never breaks.
+ * Ask the server to understand the text. If the server can't be reached, is slow (over 8 s),
+ * returns something odd, or the text is too long for it, use the same keyword parser right
+ * here in the browser — the flow never breaks and the screen never freezes.
  */
 export async function parseText(text: string, patientTerm: string): Promise<ParsedEntry> {
   if (text.length <= MAX_PARSE_CHARS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PARSE_TIMEOUT_MS);
     try {
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, patientTerm }),
+        signal: controller.signal,
       });
       if (res.ok) {
         const data: unknown = await res.json();
         if (looksLikeEntry(data)) return data;
       }
     } catch {
-      // fall through to the local parser
+      // network error or timeout: fall through to the local parser
+    } finally {
+      clearTimeout(timer);
     }
   }
   return parseKeywords(text, { patientTerm });
+}
+
+/** The entry for one tap button (when speaking did not work). Her "words" are the button label. */
+export function tapEntry(name: SymptomName, label: string): ParsedEntry {
+  return {
+    symptoms: [{ name, count: null, words: label, severity: null }],
+    temperatureF: null,
+    medicines: [],
+    diarrhoeaSince: null,
+    isQuestion: false,
+    patientDied: false,
+    unclear: false,
+    source: "keyword",
+  };
 }
 
 type Labels = Record<keyof typeof readbackLabels, string>;

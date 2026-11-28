@@ -73,6 +73,9 @@ export const ui = {
   englishHints: "English hints",
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
   back: "Back",
+  micDenied:
+    "The microphone is blocked. Tap the lock 🔒 next to the address at the top, turn on Microphone, then reload the page. Or tap the buttons below.",
+  tapInstead: "Or tap what is happening:",
   hospitalNumber: "Hospital number",
 } as const;
 
