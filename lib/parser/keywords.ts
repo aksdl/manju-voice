@@ -487,7 +487,8 @@ export function parseKeywords(text: string, options: ParseOptions = {}): ParsedE
   const isQuestion =
     !foundSomething &&
     tokens.length > 0 &&
-    (QUESTION_WORDS.has(tokens[0].norm) || /\?\s*$/.test(text) || findAll(tokens, ASK_DOCTOR, false).length > 0);
+    // Not a trailing "?": speech-to-text adds one to statements too ("तबीयत अच्छी है?").
+    (QUESTION_WORDS.has(tokens[0].norm) || findAll(tokens, ASK_DOCTOR, false).length > 0);
 
   // Nothing specific named: "not well" (→ MANJU asks what the trouble is) or a good day (→ saved).
   const vague = !foundSomething && !isQuestion;

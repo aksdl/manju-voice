@@ -15,6 +15,7 @@ import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import { getReplyLang, HINDI } from "@/lib/lang";
 import { speak, startListening, stopSpeaking, sttSupported, type Listener, type Say } from "@/lib/speech";
 import HindiLine from "../HindiLine";
+import { StepDots } from "../ui";
 
 type Step = "loading" | number | "results";
 
@@ -128,11 +129,11 @@ export default function HelpPage() {
   if (step === "loading") return null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-5 p-5">
       <Link
         href="/"
         onClick={() => stopSpeaking()}
-        className="flex min-h-14 w-fit items-center rounded-xl border-2 border-gray-400 px-5 text-xl font-semibold"
+        className="press flex min-h-12 w-fit items-center rounded-full bg-white px-5 text-xl font-semibold shadow-sm ring-1 ring-black/10"
       >
         <HindiLine hi={`← ${hiUi.back}`} en={ui.back} hints={hints} />
       </Link>
@@ -145,19 +146,22 @@ export default function HelpPage() {
       </div>
 
       {typeof step === "number" ? (
-        <section className="flex flex-col gap-5">
-          <p className="text-lg text-gray-600" aria-label={`Question ${step + 1} of ${financeQuestions.length}`}>
-            {step + 1} / {financeQuestions.length}
-          </p>
+        <section key={step} className="rise flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="flex items-center justify-between">
+            <StepDots total={financeQuestions.length} current={step} />
+            <p className="text-lg text-gray-600" aria-label={`Question ${step + 1} of ${financeQuestions.length}`}>
+              {step + 1} / {financeQuestions.length}
+            </p>
+          </div>
           <HindiLine className="text-[26px] font-bold leading-snug" hi={question(step).hi} en={question(step).en} hints={hints} />
           <div className="grid grid-cols-2 gap-4">
-            <button type="button" onClick={() => answer(step, "yes")} className="min-h-24 rounded-2xl bg-green-800 px-4 text-[30px] font-bold text-white">
+            <button type="button" onClick={() => answer(step, "yes")} className="press min-h-24 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-4 text-[30px] font-bold text-white">
               <HindiLine hi={hi.yes} en={enHints.yes} hints={hints} hintClassName="text-white" />
             </button>
-            <button type="button" onClick={() => answer(step, "no")} className="min-h-24 rounded-2xl border-4 border-gray-800 bg-white px-4 text-[30px] font-bold">
+            <button type="button" onClick={() => answer(step, "no")} className="press min-h-24 rounded-2xl bg-white px-4 text-[30px] font-bold ring-2 ring-gray-800">
               <HindiLine hi={hi.no} en={enHints.no} hints={hints} />
             </button>
-            <button type="button" onClick={() => answer(step, "unknown")} className="col-span-2 min-h-20 rounded-2xl border-2 border-gray-400 bg-gray-50 px-4 text-[24px] font-semibold">
+            <button type="button" onClick={() => answer(step, "unknown")} className="press col-span-2 min-h-20 rounded-2xl bg-gray-100 px-4 text-[24px] font-semibold ring-1 ring-black/10">
               <HindiLine hi={financeUi.dontKnow.hi} en={financeUi.dontKnow.en} hints={hints} />
             </button>
           </div>
@@ -175,7 +179,7 @@ export default function HelpPage() {
             hints={hints}
           />
           {matchSchemes(answers).map((s) => (
-            <article key={s.id} className="rounded-2xl border-2 border-green-800 p-4">
+            <article key={s.id} className="rise rounded-3xl bg-white p-5 shadow-sm ring-1 ring-emerald-800/20">
               <button type="button" onClick={() => hear(s)} className="flex w-full items-start gap-3 text-left" aria-label={`Listen: ${s.title.en}`}>
                 <span aria-hidden="true" className="mt-1 text-2xl">🔊</span>
                 <HindiLine className="text-[22px] font-bold text-green-900" hi={s.title.hi} en={s.title.en} hints={hints} hintClassName="text-gray-600" />

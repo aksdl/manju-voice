@@ -192,3 +192,11 @@ test("English 'since' answers are read by the fixed 24-hour rule", () => {
   assert.equal(parseSince("For two days."), "For two days");
   assert.equal(parseSince("Since this morning."), "Since this morning");
 });
+
+test("speech-to-text may add '?' to a statement: a good day stays a good day", () => {
+  const e = parseKeywords("आज अम्मा की तबीयत अच्छी है?", { patientTerm: "अम्मा" });
+  assert.equal(e.isQuestion, false);
+  assert.equal(e.noProblem, true);
+  assert.equal(parseKeywords("क्या कीमो में अंडा खा सकते हैं?").isQuestion, true);
+  assert.equal(parseKeywords("डॉक्टर से पूछना है कि कीमो कब तक चलेगी").isQuestion, true);
+});

@@ -1,10 +1,152 @@
 @import "tailwindcss";
 
+/* MANJU look: warm, calm background; deep blue for voice; red only for danger. */
+@theme {
+  --color-paper: #faf7f2;
+  --color-ink: #1c1917;
+  --color-brand: #1e3a8a;
+  --color-brand-soft: #e8eefc;
+}
+
 html,
 body {
-  background: #ffffff;
-  color: #111111;
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-size: 18px;
+  /* Devanagari-friendly system fonts (Windows: Nirmala UI; Android: Noto Sans Devanagari). */
+  font-family: ui-sans-serif, system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans", Roboto, sans-serif;
+}
+
+/* Every big button feels pressed when tapped. */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+.press {
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 150ms ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Motion (gentle, and only where it means something) ---------- */
+
+/* Idle mic: slow "breathing" — it is alive and waiting. */
+@keyframes breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(30, 58, 138, 0.28), 0 18px 40px -12px rgba(30, 58, 138, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 18px rgba(30, 58, 138, 0), 0 18px 40px -12px rgba(30, 58, 138, 0.55);
+  }
+}
+.mic-idle {
+  animation: breathe 3.2s ease-in-out infinite;
+}
+
+/* Listening: rings flowing out of the mic. */
+@keyframes ring {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  animation: ring 1.8s ease-out infinite;
+}
+.ring-2 {
+  animation-delay: 0.6s;
+}
+.ring-3 {
+  animation-delay: 1.2s;
+}
+
+/* Thinking: three dots. */
+@keyframes dot {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-10px);
+    opacity: 1;
+  }
+}
+.dot {
+  animation: dot 1.2s ease-in-out infinite;
+}
+.dot-2 {
+  animation-delay: 0.15s;
+}
+.dot-3 {
+  animation-delay: 0.3s;
+}
+
+/* New content slides in softly. */
+@keyframes rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.rise {
+  animation: rise 260ms ease-out both;
+}
+
+/* Saved: the check mark pops in. */
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pop {
+  animation: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+/* Call button on the warning screen: a steady pulse that draws the eye. */
+@keyframes callPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.75);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(255, 255, 255, 0);
+  }
+}
+.call-pulse {
+  animation: callPulse 1.6s ease-in-out infinite;
+}
+
+/* People who ask their phone for less motion get none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Doctor report: one A4 page, white background, black text, no buttons (buttons use print:hidden). */

@@ -35,8 +35,8 @@ export default function LanguagePicker({
             lang={l.split("-")[0]}
             aria-pressed={value === l}
             onClick={() => onChange(l)}
-            className={`min-h-16 rounded-xl border-2 px-3 text-[22px] font-semibold ${
-              value === l ? "border-blue-800 bg-blue-800 text-white" : "border-gray-400 bg-white text-gray-900"
+            className={`press min-h-16 rounded-2xl px-3 text-[22px] font-semibold shadow-sm ${
+              value === l ? "bg-brand text-white ring-2 ring-brand" : "bg-white text-gray-900 ring-1 ring-black/15"
             }`}
           >
             {LANG_NAMES[l]}

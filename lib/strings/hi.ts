@@ -108,6 +108,11 @@ export const hiUi = {
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
   whyWarning: "यह चेतावनी क्यों?", // red screen; DRAFT, for the team's review (29 Nov 2026)
   sourcesLink: "जानकारी के स्रोत", // DRAFT, for the team's review (29 Nov 2026)
+  // Redesign (29 Nov 2026). DRAFT by Claude Code, for the team's review.
+  weekTitle: "पिछले 7 दिन",
+  todayDone: "आज की बात लिख ली है",
+  next: "आगे",
+  tagline: "रोज़ बस बोलिए। MANJU लिख लेगी, ख़तरे पर बताएगी, और डॉक्टर के लिए रिपोर्ट बनाएगी।",
   back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
   // Shown and spoken when Chrome blocks the mic. Written by Claude Code, kept with the team's OK (28 Nov 2026).
   micDenied: "माइक बंद है। ऊपर पते के पास ताले 🔒 पर दबाइए, माइक्रोफ़ोन चालू कीजिए, फिर पेज दोबारा खोलिए। या नीचे के बटन दबाइए।",

@@ -284,7 +284,7 @@ export default function ReportPage() {
 /** One row per symptom, one square per day: the pattern at a glance (e.g. vomiting days 2–5, fever day 6). */
 function DayGrid({ report, rows }: { report: Report; rows: DayRow[] }) {
   const cell = "h-6 min-w-6 border border-gray-400 text-center align-middle text-[11px] leading-none";
-  const filled = "bg-gray-800 font-bold text-white";
+  const filled = "bg-gray-800 font-bold text-white print:bg-gray-300";
   const noCheckIn = "bg-[repeating-linear-gradient(45deg,#e5e7eb,#e5e7eb_2px,#fff_2px,#fff_4px)]";
   // Local day, like the rows. A red warning wins over an amber one on the same day.
   const levelOn = new Map<string, "red" | "amber">();

@@ -13,6 +13,8 @@ import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
   addCheckIn,
   addQuestion,
+  loadCheckIns,
+  loadWarnings,
   closeFinanceOffer,
   isCarerCheckDue,
   isFinanceOfferDue,
@@ -42,6 +44,7 @@ import {
   hasItems,
   parseText,
   questionLine,
+  readbackChips,
   readbackLine,
   savedLine,
   tapEntry,
@@ -57,6 +60,8 @@ import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
 import TapButtons from "./TapButtons";
+import { AppHeader, CallBar, MicButton, SpeechBubble, Thinking, Tile, Toast, WeekStrip } from "./ui";
+import { lastDays, type WeekDay } from "@/lib/week";
 import LanguagePicker from "./LanguagePicker";
 import Warning from "./Warning";
 
@@ -74,6 +79,7 @@ type ListenFor =
   | "since" // how long the diarrhoea has lasted
   | "questionAnswer"; // हाँ / नहीं to "क्या यह सवाल डॉक्टर के लिए लिख लूँ?"
 type Asking = { q: Question; line: Line };
+type Tone = "ok" | "info" | "warn";
 type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string; level: Level; escalated: boolean };
 
 const listenForQuestion = (q: Question): ListenFor =>
@@ -96,7 +102,8 @@ export default function Home({
   const [listening, setListening] = useState<ListenFor | null>(null);
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
-  const [message, setMessage] = useState<Line | null>(null); // last thing said to her (thanks, not heard, ...)
+  const [message, setMessageState] = useState<{ line: Line; tone: Tone } | null>(null); // last thing said to her
+  const setMessage = (line: Line | null, tone: Tone = "info") => setMessageState(line ? { line, tone } : null);
   const [micBlocked, setMicBlockedState] = useState(false); // Chrome said "not-allowed"
   const [tapFallback, setTapFallback] = useState(false); // show the tap buttons
   const [draft, setDraftState] = useState<Draft | null>(null); // the check-in being confirmed
@@ -107,6 +114,8 @@ export default function Home({
   const [pickingLang, setPickingLang] = useState(false);
   const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
   const [carer, setCarer] = useState<"ask" | "ok" | "hard" | null>(null); // weekly "how are you?"
+  const [week, setWeek] = useState<WeekDay[]>([]); // last 7 days for the dots
+  const refreshWeek = () => setWeek(lastDays(loadCheckIns(), loadWarnings()));
   const [question, setQuestionState] = useState<string | null>(null); // her question, waiting for हाँ / नहीं
   const questionRef = useRef<string | null>(null);
   const setQuestion = (q: string | null) => {
@@ -203,6 +212,7 @@ export default function Home({
       lines.push({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
     }
     speak(lines);
+    refreshWeek();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyQuestion]);
 
@@ -215,9 +225,9 @@ export default function Home({
     [],
   );
 
-  /** Show a line and speak it. */
-  const say = (line: Line, then?: () => void) => {
-    setMessage(line);
+  /** Show a line and speak it. tone: ok (thanks, saved), info, warn (not heard / not understood). */
+  const say = (line: Line, then?: () => void, tone: Tone = "info") => {
+    setMessage(line, tone);
     speak(line, then);
   };
 
@@ -338,7 +348,7 @@ export default function Home({
         // No microphone found, no internet for Chrome's speech service, ...: tap buttons at once.
         if (error && error !== "no-speech" && error !== "aborted") setTapFallback(true);
       }
-      say({ hi: hi.notHeard, en: enHints.notHeard });
+      say({ hi: hi.notHeard, en: enHints.notHeard }, undefined, "warn");
       return;
     }
     void understand(text, purpose);
@@ -369,7 +379,7 @@ export default function Home({
     }
     if (purpose === "correction") {
       setPhase("readback"); // keep the earlier entry; she can say it again or tap हाँ / नहीं
-      say({ hi: hi.notUnderstood, en: enHints.notUnderstood });
+      say({ hi: hi.notUnderstood, en: enHints.notUnderstood }, undefined, "warn");
       return;
     }
     setPhase("home");
@@ -397,7 +407,7 @@ export default function Home({
       // Heard, but not understood: save nothing, ask her to say it again, show the tap buttons.
       failedOnce();
       setTapFallback(true);
-      say({ hi: hi.notUnderstood, en: enHints.notUnderstood });
+      say({ hi: hi.notUnderstood, en: enHints.notUnderstood }, undefined, "warn");
     }
   };
 
@@ -471,6 +481,7 @@ export default function Home({
     const { level, reasons, escalated } = assess(d.entry);
     if (level) {
       const log = logWarning(checkIn.id, reasons, level);
+      refreshWeek();
       setWarning({ id: log.id, reasons, transcript: d.transcript, level, escalated });
       setPhase("warning");
       if (level === "red") speak([...warningHeadlines(reasons, profile), { hi: hi.callNow, en: enHints.callNow }]);
@@ -478,7 +489,8 @@ export default function Home({
       return;
     }
     setPhase("home");
-    say(savedLine(d.entry, profile));
+    say(savedLine(d.entry, profile), undefined, "ok");
+    refreshWeek();
   };
 
   const confirm = () => {
@@ -525,7 +537,7 @@ export default function Home({
     addQuestion(q);
     setQuestion(null);
     setPhase("home");
-    say({ hi: hi.missedDoseAck, en: enHints.missedDoseAck }); // "ठीक है, मैंने लिख लिया।"
+    say({ hi: hi.missedDoseAck, en: enHints.missedDoseAck }, undefined, "ok"); // "ठीक है, मैंने लिख लिया।"
   };
 
   const dropQuestion = () => {
@@ -545,6 +557,7 @@ export default function Home({
   const loadDemo = () => {
     loadDemoData(profile.patientTerm); // wipes her entries and fills 21 demo days
     setDemoLoaded(true);
+    refreshWeek();
   };
 
   const toggleMic = () => {
@@ -592,62 +605,58 @@ export default function Home({
 
   // Never stuck: no speech support, mic blocked, two failures in a row, or unclear speech.
   const showTapButtons = !canListen || micBlocked || tapFallback;
+  const todayDone = week.length > 0 && week[week.length - 1].status !== "none";
 
-  const liveTranscript =
-    listening && (finalText || interimText) ? (
-      <p lang="hi" className="rounded-2xl bg-gray-100 p-4 text-[22px]" aria-live="polite">
-        {finalText} <span className="text-gray-500">{interimText}</span>
-      </p>
-    ) : null;
+  const liveTranscript = listening && (finalText || interimText) ? <SpeechBubble final={finalText} interim={interimText} /> : null;
 
   const listeningLine =
     listening && listening !== "checkin" ? (
-      <HindiLine
-        className="text-center text-[22px] font-semibold text-red-800"
-        hi={hi.listening}
-        en={enHints.listening}
-        hints={hints}
-      />
+      <div className="flex items-center justify-center gap-3">
+        <span className="relative flex h-4 w-4" aria-hidden="true">
+          <span className="ring bg-red-500/50" />
+          <span className="relative h-4 w-4 rounded-full bg-red-600" />
+        </span>
+        <HindiLine className="text-[22px] font-semibold text-red-800" hi={hi.listening} en={enHints.listening} hints={hints} />
+      </div>
     ) : null;
 
-  const messageBox = message ? (
-    <HindiLine
-      className="rounded-2xl border-2 border-gray-400 p-4 text-center text-[22px] font-semibold"
-      hi={message.hi}
-      en={message.en}
-      hints={hints}
-    />
-  ) : null;
+  const messageBox = message ? <Toast tone={message.tone} line={message.line} hints={hints} /> : null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
-      <div className="flex items-center justify-end gap-3">
-        {/* Language: the whole app follows it. Also changes by itself when Sarvam hears another language. */}
-        <button
-          type="button"
-          onClick={() => setPickingLang((v) => !v)}
-          aria-expanded={pickingLang}
-          aria-label={`Language: ${LANG_NAMES[replyLang]}`}
-          className="mr-auto min-h-12 rounded-lg border-2 border-gray-400 px-3 text-lg font-semibold text-gray-800"
-        >
-          <span aria-hidden="true">🌐 </span>
-          <span lang={replyLang.split("-")[0]}>{LANG_NAMES[replyLang]}</span>
-        </button>
-        {replyLang !== ENGLISH ? (
-          <label className="flex min-h-12 cursor-pointer items-center gap-2 text-base text-gray-700">
-            <input
-              type="checkbox"
-              className="h-6 w-6"
-              checked={hints}
-              onChange={(e) => onHintsChange(e.target.checked)}
-            />
-            <span lang="en">{ui.englishHints}</span>
-          </label>
-        ) : null}
-      </div>
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-5 p-5 pb-32">
+      <AppHeader
+        right={
+          <>
+            {/* Language: the whole app follows it. Also changes by itself when Sarvam hears another language. */}
+            <button
+              type="button"
+              onClick={() => setPickingLang((v) => !v)}
+              aria-expanded={pickingLang}
+              aria-label={`Language: ${LANG_NAMES[replyLang]}`}
+              className="press flex min-h-12 items-center gap-1 rounded-full bg-white px-4 text-lg font-semibold text-gray-800 shadow-sm ring-1 ring-black/10"
+            >
+              <span aria-hidden="true">🌐</span>
+              <span lang={replyLang.split("-")[0]}>{LANG_NAMES[replyLang]}</span>
+            </button>
+            {replyLang !== ENGLISH ? (
+              <button
+                type="button"
+                onClick={() => onHintsChange(!hints)}
+                aria-pressed={hints}
+                aria-label={ui.englishHints}
+                className={`press min-h-12 rounded-full px-4 text-base font-bold shadow-sm ring-1 ${
+                  hints ? "bg-brand text-white ring-brand" : "bg-white text-gray-700 ring-black/10"
+                }`}
+              >
+                EN
+              </button>
+            ) : null}
+          </>
+        }
+      />
 
       {pickingLang ? (
-        <section className="rounded-2xl border-2 border-gray-300 p-4">
+        <section className="rise rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
           <LanguagePicker
             value={replyLang}
             onChange={(l) => {
@@ -661,44 +670,39 @@ export default function Home({
 
       {phase === "home" ? (
         <>
-          <HindiLine
-            className="text-[26px] font-bold leading-snug"
-            hi={dailyQuestion}
-            en={fill(enHints.dailyQuestion, varsEn)}
-            hints={hints}
-          />
+          <section className="rise rounded-3xl bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm ring-1 ring-blue-900/10">
+            <HindiLine className="text-[26px] font-bold leading-snug" hi={dailyQuestion} en={fill(enHints.dailyQuestion, varsEn)} hints={hints} />
+            {todayDone ? (
+              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-base font-semibold text-emerald-900">
+                <span aria-hidden="true">✓</span>
+                <HindiLine hi={hiUi.todayDone} en={ui.todayDone} hints={false} />
+              </p>
+            ) : null}
+          </section>
 
           {showTip ? (
-            <HindiLine
-              className="rounded-2xl border-2 border-amber-600 bg-amber-50 p-4 text-[22px] font-semibold"
-              hi={hi.thermometerTip}
-              en={enHints.thermometerTip}
-              hints={hints}
-            />
+            <div className="rise flex items-start gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-600/30">
+              <span className="text-3xl" aria-hidden="true">🌡️</span>
+              <HindiLine className="text-[20px] font-semibold" hi={hi.thermometerTip} en={enHints.thermometerTip} hints={hints} />
+            </div>
           ) : null}
 
-          <section className="flex flex-col items-center gap-4 py-2">
-            <button
-              type="button"
-              onClick={toggleMic}
+          <section className="flex flex-col items-center gap-4 py-3">
+            <MicButton
+              listening={listening === "checkin"}
               disabled={!canListen}
-              aria-pressed={listening === "checkin"}
-              aria-label={listening === "checkin" ? enHints.listening : enHints.pressAndSpeak}
-              className={`flex h-44 w-44 items-center justify-center rounded-full text-white shadow-lg disabled:bg-gray-400 ${
-                listening === "checkin" ? "bg-red-700 ring-8 ring-red-200" : "bg-blue-800"
-              }`}
-            >
-              <MicIcon size={80} />
-            </button>
+              onClick={toggleMic}
+              label={listening === "checkin" ? enHints.listening : enHints.pressAndSpeak}
+            />
             <HindiLine
-              className="text-center text-[24px] font-semibold"
+              className={`text-center text-[24px] font-semibold ${listening === "checkin" ? "text-red-800" : ""}`}
               hi={listening === "checkin" ? hi.listening : hi.pressAndSpeak}
               en={listening === "checkin" ? enHints.listening : enHints.pressAndSpeak}
               hints={hints}
             />
             {!canListen ? (
               <HindiLine
-                className="rounded-2xl border-2 border-amber-600 bg-amber-50 p-4 text-center text-[22px] font-semibold"
+                className="w-full rounded-2xl bg-amber-50 p-4 text-center text-[21px] font-semibold ring-1 ring-amber-600/40"
                 hi={hiUi.noSpeechSupport}
                 en={ui.noSpeechSupport}
                 hints={hints}
@@ -707,7 +711,7 @@ export default function Home({
             {canListen && micBlocked ? (
               <div role="alert" className="w-full">
                 <HindiLine
-                  className="rounded-2xl border-2 border-amber-600 bg-amber-50 p-4 text-[22px] font-semibold leading-snug"
+                  className="rounded-2xl bg-amber-50 p-4 text-[21px] font-semibold leading-snug ring-1 ring-amber-600/40"
                   hi={hiUi.micDenied}
                   en={ui.micDenied}
                   hints={hints}
@@ -723,20 +727,14 @@ export default function Home({
         </>
       ) : null}
 
-      {phase === "thinking" ? (
-        <HindiLine
-          className="py-16 text-center text-[28px] font-semibold"
-          hi={hi.thinking}
-          en={enHints.thinking}
-          hints={hints}
-        />
-      ) : null}
+      {phase === "thinking" ? <Thinking line={{ hi: hi.thinking, en: enHints.thinking }} hints={hints} /> : null}
 
       {phase === "ask" && asking && draft ? (
         <>
           {asking.q === "tempConfirm" ? (
             <Readback
               line={asking.line}
+              chips={[{ icon: "🌡️", hi: asking.line.hi.split(",")[0], en: asking.line.en.split(",")[0] }]}
               transcript={draft.transcript}
               askedWhatIsWrong={false}
               hints={hints}
@@ -744,23 +742,18 @@ export default function Home({
               onNo={tempNo}
             />
           ) : (
-            <section className="flex flex-col gap-5">
-              <HindiLine className="text-[26px] font-bold leading-snug" hi={asking.line.hi} en={asking.line.en} hints={hints} />
-              <p lang="hi" className="rounded-2xl bg-gray-100 p-4 text-xl text-gray-700">
+            <section className="rise flex flex-col items-center gap-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+              <HindiLine className="text-[24px] font-bold leading-snug" hi={asking.line.hi} en={asking.line.en} hints={hints} />
+              <p lang="hi" className="w-full rounded-2xl bg-gray-50 p-3 text-lg text-gray-600">
                 “{draft.transcript}”
               </p>
-              <button
-                type="button"
-                onClick={toggleAnswerMic}
+              <MicButton
+                size="md"
+                listening={listening === listenForQuestion(asking.q)}
                 disabled={!canListen || micBlocked}
-                aria-pressed={listening === listenForQuestion(asking.q)}
-                aria-label={listening ? enHints.listening : enHints.pressAndSpeak}
-                className={`mx-auto flex h-28 w-28 items-center justify-center rounded-full text-white shadow-lg disabled:bg-gray-400 ${
-                  listening ? "bg-red-700 ring-8 ring-red-200" : "bg-blue-800"
-                }`}
-              >
-                <MicIcon size={56} />
-              </button>
+                onClick={toggleAnswerMic}
+                label={listening ? enHints.listening : enHints.pressAndSpeak}
+              />
             </section>
           )}
           {listeningLine}
@@ -773,7 +766,8 @@ export default function Home({
         <>
           <Readback
             line={{ hi: `${hi.dontKnow} ${hi.askSaveQuestion}`, en: `${enHints.dontKnow} ${enHints.askSaveQuestion}` }}
-            transcript={question}
+            chips={[{ icon: "❓", hi: question, en: "" }]}
+            transcript={null}
             askedWhatIsWrong={false}
             hints={hints}
             onYes={saveQuestion}
@@ -788,6 +782,7 @@ export default function Home({
         <>
           <Readback
             line={readbackLine(draft.entry)}
+            chips={readbackChips(draft.entry)}
             transcript={draft.transcript}
             askedWhatIsWrong={askedWhatIsWrong}
             hints={hints}
@@ -800,21 +795,13 @@ export default function Home({
         </>
       ) : null}
 
-      <a
-        href={telHref}
-        onClick={() => logCallTap("home")}
-        className="flex min-h-20 items-center justify-center rounded-2xl bg-red-700 px-6 text-center text-[26px] font-bold text-white"
-      >
-        <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName="text-white" />
-      </a>
-
       {phase === "home" && carer ? (
         // For the caregiver herself. Private: only the date is kept, never her answer.
-        <section className="rounded-2xl border-2 border-purple-700 bg-purple-50 p-4">
+        <section className="rise rounded-3xl bg-gradient-to-br from-purple-50 to-white p-5 shadow-sm ring-1 ring-purple-700/20">
           {carer === "ask" ? (
             <>
               <HindiLine className="text-[22px] font-semibold" hi={fill(hi.carerAsk, vars)} en={fill(enHints.carerAsk, varsEn)} hints={hints} />
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -822,9 +809,9 @@ export default function Home({
                     setCarer("ok");
                     speak({ hi: hi.carerOkReply, en: enHints.carerOkReply });
                   }}
-                  className="min-h-20 rounded-xl border-2 border-purple-700 bg-white px-3 text-[24px] font-bold"
+                  className="press flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[22px] font-bold shadow-sm ring-1 ring-purple-700/30"
                 >
-                  <span aria-hidden="true">🙂 </span>
+                  <span className="text-4xl" aria-hidden="true">🙂</span>
                   <HindiLine hi={hi.carerOk} en={enHints.carerOk} hints={hints} />
                 </button>
                 <button
@@ -834,40 +821,45 @@ export default function Home({
                     setCarer("hard");
                     speak({ hi: hi.carerHardReply, en: enHints.carerHardReply });
                   }}
-                  className="min-h-20 rounded-xl border-2 border-purple-700 bg-white px-3 text-[24px] font-bold"
+                  className="press flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[22px] font-bold shadow-sm ring-1 ring-purple-700/30"
                 >
-                  <span aria-hidden="true">😔 </span>
+                  <span className="text-4xl" aria-hidden="true">😔</span>
                   <HindiLine hi={hi.carerHard} en={enHints.carerHard} hints={hints} />
                 </button>
               </div>
             </>
           ) : carer === "ok" ? (
-            <HindiLine className="text-[22px] font-semibold" hi={hi.carerOkReply} en={enHints.carerOkReply} hints={hints} />
+            <HindiLine className="rise text-[22px] font-semibold" hi={hi.carerOkReply} en={enHints.carerOkReply} hints={hints} />
           ) : (
-            <>
-              <HindiLine className="text-[22px] font-semibold" hi={hi.carerHardReply} en={enHints.carerHardReply} hints={hints} />
+            <div className="rise">
+              <HindiLine className="text-[21px] font-semibold" hi={hi.carerHardReply} en={enHints.carerHardReply} hints={hints} />
               <a
                 href="tel:14416"
-                className="mt-3 flex min-h-16 items-center justify-center rounded-xl bg-purple-800 px-4 text-center text-xl font-bold text-white"
+                className="press mt-4 flex min-h-16 items-center justify-center rounded-2xl bg-purple-800 px-4 text-center text-xl font-bold text-white"
               >
-                <HindiLine hi={`📞 ${hi.callTeleManas}`} en={enHints.callTeleManas} hints={hints} hintClassName="text-white" />
+                <HindiLine hi={`📞 ${hi.callTeleManas}`} en={enHints.callTeleManas} hints={hints} hintClassName="text-purple-100" />
               </a>
-            </>
+            </div>
           )}
         </section>
       ) : null}
 
       {phase === "home" && financeOffer ? (
         // From her third day: a gentle, one-time offer (the team's Round-1 "day 3" idea).
-        <section className="rounded-2xl border-2 border-green-700 bg-green-50 p-4">
-          <HindiLine className="text-[20px] font-semibold" hi={financeUi.offer.hi} en={financeUi.offer.en} hints={hints} />
-          <div className="mt-3 grid grid-cols-2 gap-3">
+        <section className="rise rounded-3xl bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm ring-1 ring-emerald-700/20">
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-2xl font-bold text-white" aria-hidden="true">
+              ₹
+            </span>
+            <HindiLine className="text-[20px] font-semibold" hi={financeUi.offer.hi} en={financeUi.offer.en} hints={hints} />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
             <Link
               href="/help"
               onClick={() => stopSpeaking()}
-              className="flex min-h-16 items-center justify-center rounded-xl bg-green-700 px-3 text-center text-xl font-bold text-white"
+              className="press flex min-h-16 items-center justify-center rounded-2xl bg-emerald-700 px-3 text-center text-xl font-bold text-white"
             >
-              <HindiLine hi={`₹ ${financeUi.homeButton.hi}`} en={financeUi.homeButton.en} hints={hints} hintClassName="text-white" />
+              <HindiLine hi={financeUi.homeButton.hi} en={financeUi.homeButton.en} hints={hints} hintClassName="text-emerald-100" />
             </Link>
             <button
               type="button"
@@ -875,7 +867,7 @@ export default function Home({
                 closeFinanceOffer();
                 setFinanceOffer(false);
               }}
-              className="min-h-16 rounded-xl border-2 border-gray-400 px-3 text-xl font-semibold"
+              className="press min-h-16 rounded-2xl bg-white px-3 text-xl font-semibold ring-1 ring-black/10"
             >
               <HindiLine hi={financeUi.later.hi} en={financeUi.later.en} hints={hints} />
             </button>
@@ -884,33 +876,19 @@ export default function Home({
       ) : null}
 
       {phase === "home" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Link
-            href="/help"
-            onClick={() => stopSpeaking()}
-            className="flex min-h-16 items-center justify-center gap-2 rounded-xl border-2 border-green-700 px-4 text-center text-xl font-semibold text-green-900"
-          >
-            <span aria-hidden="true">₹</span>
-            <HindiLine hi={financeUi.homeButton.hi} en={financeUi.homeButton.en} hints={hints} />
-          </Link>
-          <Link
-            href="/report"
-            onClick={() => stopSpeaking()}
-            className="flex min-h-16 items-center justify-center rounded-xl border-2 border-blue-800 px-4 text-center text-xl font-semibold text-blue-900"
-          >
-            <HindiLine hi={hiUi.reportButton} en={ui.reportButton} hints={hints} />
-          </Link>
-          {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
-          {profile.isDemo ? (
-            <button
-              type="button"
-              onClick={loadDemo}
-              className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-xl font-semibold text-gray-800"
-            >
-              <HindiLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} hints={hints} />
-            </button>
+        <>
+          {week.length > 0 ? (
+            <WeekStrip days={week} lang={replyLang} title={{ hi: hiUi.weekTitle, en: ui.weekTitle }} href="/report" />
           ) : null}
-        </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} />
+            <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} />
+            {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
+            {profile.isDemo ? (
+              <Tile onClick={loadDemo} icon="🔄" tone="gray" line={{ hi: hiUi.loadDemoButton, en: ui.loadDemoButton }} hints={hints} />
+            ) : null}
+          </div>
+        </>
       ) : null}
 
       {phase === "home" && demoLoaded ? (
@@ -919,22 +897,15 @@ export default function Home({
         </p>
       ) : null}
 
-      <footer className="mt-auto flex flex-col items-center gap-1 pt-4 text-center">
-        <Link href="/sources" onClick={() => stopSpeaking()} className="text-base text-gray-700 underline">
+      <footer className="mt-auto flex flex-col items-center gap-1 pt-2 text-center">
+        <Link href="/sources" onClick={() => stopSpeaking()} className="text-base text-gray-600 underline underline-offset-4">
           <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
         </Link>
         <StatusLine />
       </footer>
-    </main>
-  );
-}
 
-function MicIcon({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
-      <path d="M5 11a7 7 0 0 0 14 0" strokeLinecap="round" />
-      <path d="M12 18v4M8 22h8" strokeLinecap="round" />
-    </svg>
+      {/* Always within reach, on every Home step: the hospital is one tap away. */}
+      <CallBar href={telHref} onCall={() => logCallTap("home")} line={{ hi: hi.callHospitalButton, en: enHints.callHospitalButton }} hints={hints} />
+    </main>
   );
 }

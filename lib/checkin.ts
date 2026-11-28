@@ -76,35 +76,67 @@ type Labels = Record<keyof typeof readbackLabels, string>;
 /** "उल्टी (3 बार)" → "उल्टी" when there is no value for the bracket. */
 const withoutBracket = (label: string) => label.replace(/\s*\(\{\w+\}\)/, "");
 
-function items(entry: ParsedEntry, L: Labels): string[] {
-  const out: string[] = [];
+// One picture per item, so she can see what was understood even if reading is hard.
+export const ICONS: Partial<Record<SymptomName, string>> & { missedDose: string; noProblem: string } = {
+  vomiting: "🤢",
+  eating: "🍽️",
+  weakness: "🥱",
+  pain: "🤕",
+  sleep: "🌙",
+  mouth_sores: "👄",
+  diarrhoea: "🚽",
+  fever: "🌡️",
+  breathlessness: "🫁",
+  bleeding: "🩸",
+  confusion: "😵‍💫",
+  chest_pain: "🫀",
+  no_fluids: "💧",
+  no_urine: "🚻",
+  missedDose: "💊",
+  noProblem: "🌤️",
+};
+
+function itemsWithIcons(entry: ParsedEntry, L: Labels): { icon: string; text: string }[] {
+  const out: { icon: string; text: string }[] = [];
   const temp = entry.temperatureF;
+  const push = (name: SymptomName, text: string) => out.push({ icon: ICONS[name] ?? "•", text });
   for (const s of entry.symptoms) {
     switch (s.name) {
       case "vomiting":
-        out.push(s.count ? fill(L.vomitingCount, { n: s.count }) : L.vomiting);
+        push("vomiting", s.count ? fill(L.vomitingCount, { n: s.count }) : L.vomiting);
         break;
       case "eating":
-        out.push(normalize(s.words).split(" ").includes("कम") ? L.eatingLess : L.eatingNone);
+        push("eating", normalize(s.words).split(" ").includes("कम") ? L.eatingLess : L.eatingNone);
         break;
       case "fever":
-        out.push(temp !== null ? fill(L.feverTemp, { n: temp }) : L.fever);
+        push("fever", temp !== null ? fill(L.feverTemp, { n: temp }) : L.fever);
         break;
       case "other":
         break;
       default:
-        out.push(L[s.name]);
+        push(s.name, L[s.name]);
     }
   }
   // A temperature said without the word "बुखार".
-  if (temp !== null && !entry.symptoms.some((s) => s.name === "fever")) out.push(fill(L.feverTemp, { n: temp }));
+  if (temp !== null && !entry.symptoms.some((s) => s.name === "fever")) push("fever", fill(L.feverTemp, { n: temp }));
   for (const m of entry.medicines) {
     if (m.taken) continue;
-    out.push(m.reason ? fill(L.missedDose, { reason: m.reason }) : withoutBracket(L.missedDose));
+    out.push({ icon: ICONS.missedDose, text: m.reason ? fill(L.missedDose, { reason: m.reason }) : withoutBracket(L.missedDose) });
   }
   // A good day: "कोई तकलीफ़ नहीं बताई" (no problem reported) — never "everything is fine".
-  if (out.length === 0 && entry.noProblem) out.push(L.noProblem);
+  if (out.length === 0 && entry.noProblem) out.push({ icon: ICONS.noProblem, text: L.noProblem });
   return out;
+}
+
+function items(entry: ParsedEntry, L: Labels): string[] {
+  return itemsWithIcons(entry, L).map((i) => i.text);
+}
+
+/** The readback as picture chips: icon + Hindi + English hint. */
+export function readbackChips(entry: ParsedEntry): { icon: string; hi: string; en: string }[] {
+  const hiItems = itemsWithIcons(entry, readbackLabels);
+  const enItems = itemsWithIcons(entry, enReadbackLabels);
+  return hiItems.map((h, i) => ({ icon: h.icon, hi: h.text, en: enItems[i]?.text ?? "" }));
 }
 
 /** Anything to read back? (If not, nothing can be saved.) */

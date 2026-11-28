@@ -220,7 +220,8 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
   const keywordFoundSomething = !keyword.unclear && !keyword.isQuestion && !keyword.generallyUnwell && !keyword.noProblem;
   if (!found && keywordFoundSomething) return keyword;
 
-  const isQuestion = !found && llm.isQuestion;
+  // A clear statement about her health ("तबीयत अच्छी है", even written with a "?") is not a question.
+  const isQuestion = !found && llm.isQuestion && !keyword.noProblem && !keyword.generallyUnwell;
   // Nothing specific: "not well" (asks what the trouble is) or a good day (saved as "no problem reported").
   const vague = !found && !isQuestion;
   const onlyOther = symptoms.length > 0 && !named;

@@ -72,7 +72,7 @@ export default function Warning({
         <a
           href={telHref}
           onClick={onCall}
-          className={`flex min-h-32 items-center justify-center gap-4 rounded-3xl bg-white px-6 text-center text-[32px] font-extrabold ${t.strong} shadow-xl ring-8 ${t.ring}`}
+          className={`press call-pulse flex min-h-32 items-center justify-center gap-4 rounded-3xl bg-white px-6 text-center text-[32px] font-extrabold ${t.strong} shadow-xl ring-8 ${t.ring}`}
         >
           <PhoneIcon />
           <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName={amber ? "text-gray-700" : "text-red-700"} />

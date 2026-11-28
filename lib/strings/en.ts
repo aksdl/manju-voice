@@ -93,6 +93,10 @@ export const ui = {
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
   whyWarning: "Why this warning?",
   sourcesLink: "Sources & safety",
+  weekTitle: "Last 7 days",
+  todayDone: "Today's check-in is saved",
+  next: "Next",
+  tagline: "Just speak each day. MANJU writes it down, warns about danger signs, and makes a report for the doctor.",
   back: "Back",
   micDenied:
     "The microphone is blocked. Tap the lock 🔒 next to the address at the top, turn on Microphone, then reload the page. Or tap the buttons below.",

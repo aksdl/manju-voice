@@ -1,5 +1,9 @@
 "use client";
 
+// First open: a short wizard, one question per screen (easier than a long form for Sunita).
+//   0 welcome (language, Try the demo)  →  1 her name  →  2 the patient  →  3 the hospital.
+// "Try the demo" is on the first screen, for judges who open the app cold.
+
 import { useState } from "react";
 import { hi, hiUi, patientTerms, type Gender } from "@/lib/strings/hi";
 import { enHints, ui } from "@/lib/strings/en";
@@ -7,14 +11,16 @@ import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
 import { ENGLISH, setReplyLang, useT } from "@/lib/lang";
 import LanguagePicker from "./LanguagePicker";
+import HindiLine from "./HindiLine";
+import { StepDots } from "./ui";
 
 const OTHER = "__other__";
 
 const inputClass =
-  "mt-2 block w-full rounded-xl border-2 border-gray-400 px-4 py-4 text-xl focus:border-blue-700 focus:outline-none";
+  "mt-3 block w-full rounded-2xl border-2 border-gray-300 bg-white px-5 py-4 text-[22px] shadow-sm focus:border-blue-700 focus:outline-none";
 const choiceClass = (selected: boolean) =>
-  `min-h-16 rounded-xl border-2 px-5 text-xl font-semibold ${
-    selected ? "border-blue-800 bg-blue-800 text-white" : "border-gray-400 bg-white text-gray-900"
+  `press min-h-16 rounded-2xl px-5 text-xl font-semibold shadow-sm ${
+    selected ? "bg-brand text-white ring-2 ring-brand" : "bg-white text-gray-900 ring-1 ring-black/15"
   }`;
 
 export default function Setup({
@@ -42,13 +48,14 @@ export default function Setup({
         ) : null}
       </>
     );
+  const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [term, setTerm] = useState("");
   const [otherTerm, setOtherTerm] = useState("");
   const [gender, setGender] = useState<Gender | null>(null);
   const [hospitalName, setHospitalName] = useState("");
   const [hospitalPhone, setHospitalPhone] = useState("");
-  const [triedSubmit, setTriedSubmit] = useState(false);
+  const [triedStep, setTriedStep] = useState(-1);
 
   const patientTerm = term === OTHER ? otherTerm.trim() : term;
   const missing = {
@@ -57,18 +64,23 @@ export default function Setup({
     gender: gender === null,
     phone: hospitalPhone.replace(/[^\d]/g, "") === "",
   };
-  const valid = !missing.name && !missing.term && !missing.gender && !missing.phone;
+  const stepOk = [true, !missing.name, !missing.term && !missing.gender, !missing.phone];
 
   const chooseTerm = (value: string) => {
     setTerm(value);
-    const preset = patientTerms.find((t) => t.value === value);
+    const preset = patientTerms.find((p) => p.value === value);
     if (preset) setGender(preset.gender);
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setTriedSubmit(true);
-    if (!valid || gender === null) return;
+  const next = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setTriedStep(step);
+    if (!stepOk[step]) return;
+    if (step < 3) {
+      setStep(step + 1);
+      return;
+    }
+    if (gender === null) return;
     onDone({
       caregiverName: name.trim(),
       patientTerm,
@@ -80,94 +92,143 @@ export default function Setup({
   };
 
   const error = (show: boolean) =>
-    triedSubmit && show ? <p className="mt-1 text-base font-semibold text-red-700">{L("required")}</p> : null;
+    triedStep === step && show ? <p className="mt-2 text-base font-semibold text-red-700">{L("required")}</p> : null;
+
+  if (step === 0) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-7 p-6">
+        <section className="rise flex flex-col items-center gap-3 pt-6 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.svg" alt="" width={96} height={96} className="rounded-3xl shadow-lg" />
+          <h1 className="text-[40px] font-extrabold tracking-wide text-brand">MANJU</h1>
+          <HindiLine className="text-[21px] font-semibold leading-snug text-gray-800" hi={hiUi.tagline} en={ui.tagline} hints={hints} />
+        </section>
+
+        <section className="rise rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <LanguagePicker value={lang} onChange={setReplyLang} />
+        </section>
+
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => setStep(1)}
+            className="press min-h-20 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-6 text-[26px] font-bold text-white shadow-[0_12px_28px_-12px_rgba(4,120,87,0.9)]"
+          >
+            {L("setupTitle")} →
+          </button>
+          <button
+            type="button"
+            onClick={() => onDemo(DEMO_PROFILE)} // profile + 21 days of demo data + English hints
+            className="press min-h-16 rounded-2xl bg-white px-6 text-xl font-bold text-brand ring-2 ring-brand"
+          >
+            ▶ <span lang="en">{enHints.tryDemo}</span> / <span lang="hi">{hi.tryDemo}</span>
+          </button>
+          <p lang="en" className="text-center text-base text-gray-600">
+            {ui.demoHint}
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-8 p-6">
-      <section className="rounded-2xl border-2 border-blue-800 bg-blue-50 p-5 text-center">
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
+      <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={() => onDemo(DEMO_PROFILE)} // profile + 21 days of demo data + English hints
-          className="min-h-20 w-full rounded-xl bg-blue-800 px-6 text-2xl font-bold text-white"
+          onClick={() => setStep(step - 1)}
+          className="press min-h-12 rounded-full bg-white px-4 text-lg font-semibold shadow-sm ring-1 ring-black/10"
         >
-          <span lang="en">{enHints.tryDemo}</span> / <span lang="hi">{hi.tryDemo}</span>
+          ← <span lang="hi">{hiUi.back}</span>
         </button>
-        <p className="mt-3 text-base text-gray-700">{ui.demoHint}</p>
-      </section>
-
-      <div>
-        <h1 className="text-3xl font-bold">{L("setupTitle")}</h1>
-        <p className="mt-1 text-lg text-gray-700">{L("setupSubtitle")}</p>
+        <StepDots total={3} current={step - 1} />
       </div>
 
-      <form onSubmit={submit} className="flex flex-col gap-7" noValidate>
-        {/* First: the language. The rest of this form, and the whole app, switch to it at once. */}
-        <LanguagePicker value={lang} onChange={setReplyLang} />
+      <form key={step} onSubmit={next} className="rise flex flex-col gap-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5" noValidate>
+        {step === 1 ? (
+          <label className="block text-[24px] font-bold">
+            <span className="mb-2 block text-4xl" aria-hidden="true">🙋‍♀️</span>
+            {L("yourName")}
+            <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus />
+            {error(missing.name)}
+          </label>
+        ) : null}
 
-        <label className="block text-xl font-semibold">
-          {L("yourName")}
-          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-          {error(missing.name)}
-        </label>
+        {step === 2 ? (
+          <>
+            <fieldset>
+              <legend className="text-[24px] font-bold">
+                <span className="mb-2 block text-4xl" aria-hidden="true">👵</span>
+                {L("patientTerm")}
+              </legend>
+              <div className="mt-3 flex flex-wrap gap-3">
+                {patientTerms.map((p) => (
+                  <button key={p.value} type="button" className={choiceClass(term === p.value)} onClick={() => chooseTerm(p.value)}>
+                    <span lang="hi">{p.value}</span> <span className="text-base font-normal opacity-80">({p.en})</span>
+                  </button>
+                ))}
+                <button type="button" className={choiceClass(term === OTHER)} onClick={() => chooseTerm(OTHER)}>
+                  {L("other")}
+                </button>
+              </div>
+              {term === OTHER ? (
+                <input
+                  className={inputClass}
+                  lang="hi"
+                  value={otherTerm}
+                  onChange={(e) => setOtherTerm(e.target.value)}
+                  placeholder={lang === ENGLISH ? ui.otherPlaceholder : t(hiUi.otherPlaceholder)}
+                  aria-label={lang === ENGLISH ? ui.other : t(hiUi.other)}
+                  autoFocus
+                />
+              ) : null}
+              {error(missing.term)}
+            </fieldset>
 
-        <fieldset>
-          <legend className="text-xl font-semibold">{L("patientTerm")}</legend>
-          <div className="mt-2 flex flex-wrap gap-3">
-            {patientTerms.map((t) => (
-              <button key={t.value} type="button" className={choiceClass(term === t.value)} onClick={() => chooseTerm(t.value)}>
-                <span lang="hi">{t.value}</span> <span className="text-base font-normal">({t.en})</span>
-              </button>
-            ))}
-            <button type="button" className={choiceClass(term === OTHER)} onClick={() => chooseTerm(OTHER)}>
-              {L("other")}
-            </button>
-          </div>
-          {term === OTHER ? (
-            <input
-              className={inputClass}
-              lang="hi"
-              value={otherTerm}
-              onChange={(e) => setOtherTerm(e.target.value)}
-              placeholder={lang === ENGLISH ? ui.otherPlaceholder : t(hiUi.otherPlaceholder)}
-              aria-label={lang === ENGLISH ? ui.other : t(hiUi.other)}
-            />
-          ) : null}
-          {error(missing.term)}
-        </fieldset>
+            <fieldset>
+              <legend className="text-xl font-semibold">{L("patientGender")}</legend>
+              <div className="mt-3 flex gap-3">
+                <button type="button" className={choiceClass(gender === "f")} onClick={() => setGender("f")}>
+                  {L("female")}
+                </button>
+                <button type="button" className={choiceClass(gender === "m")} onClick={() => setGender("m")}>
+                  {L("male")}
+                </button>
+              </div>
+              {error(missing.gender)}
+            </fieldset>
+          </>
+        ) : null}
 
-        <fieldset>
-          <legend className="text-xl font-semibold">{L("patientGender")}</legend>
-          <div className="mt-2 flex gap-3">
-            <button type="button" className={choiceClass(gender === "f")} onClick={() => setGender("f")}>
-              {L("female")}
-            </button>
-            <button type="button" className={choiceClass(gender === "m")} onClick={() => setGender("m")}>
-              {L("male")}
-            </button>
-          </div>
-          {error(missing.gender)}
-        </fieldset>
+        {step === 3 ? (
+          <>
+            <span className="text-4xl" aria-hidden="true">🏥</span>
+            <label className="block text-[22px] font-bold">
+              {L("hospitalName")}
+              <input className={inputClass} value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} autoFocus />
+            </label>
+            <label className="block text-[22px] font-bold">
+              {L("hospitalPhone")}
+              <input
+                className={inputClass}
+                type="tel"
+                inputMode="tel"
+                value={hospitalPhone}
+                onChange={(e) => setHospitalPhone(e.target.value)}
+                autoComplete="tel"
+              />
+              {error(missing.phone)}
+            </label>
+          </>
+        ) : null}
 
-        <label className="block text-xl font-semibold">
-          {L("hospitalName")}
-          <input className={inputClass} value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} />
-        </label>
-
-        <label className="block text-xl font-semibold">
-          {L("hospitalPhone")}
-          <input
-            className={inputClass}
-            type="tel"
-            inputMode="tel"
-            value={hospitalPhone}
-            onChange={(e) => setHospitalPhone(e.target.value)}
-            autoComplete="tel"
-          />
-          {error(missing.phone)}
-        </label>
-
-        <button type="submit" className="min-h-16 rounded-xl bg-green-800 px-6 text-2xl font-bold text-white">
-          {L("save")}
+        <button
+          type="submit"
+          className={`press min-h-18 rounded-2xl px-6 py-4 text-[24px] font-bold text-white ${
+            step === 3 ? "bg-gradient-to-br from-emerald-600 to-emerald-800" : "bg-gradient-to-br from-blue-600 to-blue-900"
+          }`}
+        >
+          {step === 3 ? <>✓ {L("save")}</> : <>{L("next")} →</>}
         </button>
       </form>
     </main>
