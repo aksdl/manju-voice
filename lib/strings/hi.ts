@@ -95,6 +95,8 @@ export const hiUi = {
   reportButton: "डॉक्टर के लिए रिपोर्ट",
   loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
+  whyWarning: "यह चेतावनी क्यों?", // red screen; DRAFT, for the team's review (29 Nov 2026)
+  sourcesLink: "जानकारी के स्रोत", // DRAFT, for the team's review (29 Nov 2026)
   back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
   // Shown and spoken when Chrome blocks the mic. Written by Claude Code, kept with the team's OK (28 Nov 2026).
   micDenied: "माइक बंद है। ऊपर पते के पास ताले 🔒 पर दबाइए, माइक्रोफ़ोन चालू कीजिए, फिर पेज दोबारा खोलिए। या नीचे के बटन दबाइए।",

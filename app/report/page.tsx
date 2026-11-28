@@ -240,7 +240,7 @@ export default function ReportPage() {
         <p className="font-semibold">Caregiver-reported. Not a medical opinion.</p>
         <p className="text-xs text-gray-700">
           Symptom names: NCI CTCAE / PRO-CTCAE terms. Warning rules: CDC fever guidance (100.4°F) and the UKONS
-          24-hour triage tool v3; pending oncologist review.
+          24-hour triage tool v3; pending oncologist review. All sources: the app&apos;s &quot;Sources &amp; safety&quot; page.
         </p>
       </footer>
     </main>

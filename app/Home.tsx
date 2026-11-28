@@ -50,6 +50,7 @@ import {
 import type { SymptomName } from "@/lib/parser/types";
 import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
 import { financeUi } from "@/lib/strings/finance";
+import { ruleInfo } from "@/lib/sources";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
@@ -560,6 +561,7 @@ export default function Home({
       <Warning
         headlines={warningHeadlines(warning.reasons, profile)}
         items={warningItems(warning.reasons)}
+        rules={warning.reasons.map(ruleInfo)}
         transcript={warning.transcript}
         telHref={telHref}
         hospitalName={profile.hospitalName}
@@ -851,7 +853,10 @@ export default function Home({
         </p>
       ) : null}
 
-      <footer className="mt-auto pt-4 text-center">
+      <footer className="mt-auto flex flex-col items-center gap-1 pt-4 text-center">
+        <Link href="/sources" onClick={() => stopSpeaking()} className="text-base text-gray-700 underline">
+          <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
+        </Link>
         <StatusLine />
       </footer>
     </main>

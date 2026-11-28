@@ -1,8 +1,13 @@
+"use client";
+
 // The red screen (CLAUDE.md section 8): the warning, "call the hospital now", a huge Call button
 // (tel:) high enough to be seen without scrolling on a small phone, then what she reported.
 // Every Call tap is logged by the parent.
 
+import { useState } from "react";
+import Link from "next/link";
 import { hi, hiUi } from "@/lib/strings/hi";
+import type { RuleInfo } from "@/lib/sources";
 import { enHints, ui } from "@/lib/strings/en";
 import type { Line } from "@/lib/checkin";
 import HindiLine from "./HindiLine";
@@ -10,6 +15,7 @@ import HindiLine from "./HindiLine";
 export default function Warning({
   headlines,
   items,
+  rules,
   transcript,
   telHref,
   hospitalName,
@@ -20,6 +26,7 @@ export default function Warning({
 }: {
   headlines: Line[];
   items: Line[];
+  rules: RuleInfo[]; // why each warning was shown, with its sources
   transcript: string;
   telHref: string;
   hospitalName: string;
@@ -28,6 +35,7 @@ export default function Warning({
   onCall: () => void;
   onBack: () => void;
 }) {
+  const [showWhy, setShowWhy] = useState(false);
   return (
     <main className="min-h-screen bg-red-800 text-white" role="alert">
       <div className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
@@ -78,6 +86,45 @@ export default function Warning({
           <p lang="hi" className="mt-3 text-lg text-gray-700">
             “{transcript}”
           </p>
+        </section>
+
+        {/* Why this warning? The fixed rule and where it comes from (for her family, the doctor, judges). */}
+        <section className="rounded-2xl border-2 border-red-200 p-3">
+          <button
+            type="button"
+            onClick={() => setShowWhy((v) => !v)}
+            aria-expanded={showWhy}
+            className="flex min-h-12 w-full items-center gap-2 text-left text-xl font-semibold"
+          >
+            <span aria-hidden="true">ⓘ</span>
+            <HindiLine hi={hiUi.whyWarning} en={ui.whyWarning} hints={hints} hintClassName="text-red-100" />
+          </button>
+          {showWhy ? (
+            <div lang="en" className="mt-2 flex flex-col gap-3 text-base">
+              {rules.map((r) => (
+                <div key={r.rule}>
+                  <p className="font-bold">{r.rule}</p>
+                  <p>{r.why}</p>
+                  <ul className="mt-1 list-disc pl-5 text-sm text-red-100">
+                    {r.sources.map((s) => (
+                      <li key={s.url}>
+                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
+                          {s.name}
+                        </a>
+                        {s.quote ? <span> — “{s.quote}”</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p className="text-sm text-red-100">
+                Fixed rules in the app&apos;s code, never decided by AI. Prototype — pending review by an oncologist.{" "}
+                <Link href="/sources" className="underline">
+                  All sources
+                </Link>
+              </p>
+            </div>
+          ) : null}
         </section>
 
         <button

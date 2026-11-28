@@ -8,7 +8,8 @@ import { sinceHours } from "./parser/keywords.ts";
 
 // PROTOTYPE — based on CDC and NCI patient guidance and the UKONS triage tool; must be reviewed by an
 // oncologist before real use.
-// CDC: "Call your doctor immediately if you have a temperature of 100.4ºF (38ºC) or higher."
+// CDC (cdc.gov/cancer-preventing-infections/patients): "Call your doctor right away if you have a temperature of
+// 100.4ºF (38ºC) or higher." All sources: lib/sources.ts and the /sources page.
 export const FEVER_F = 100.4;
 export const DIARRHOEA_RED_FLAG_HOURS = 24;
 

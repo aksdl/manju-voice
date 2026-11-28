@@ -208,6 +208,9 @@ export default function HelpPage() {
           <button type="button" onClick={startAgain} className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-xl font-semibold">
             <HindiLine hi={financeUi.again.hi} en={financeUi.again.en} hints={hints} />
           </button>
+          <Link href="/sources" className="text-center text-base text-gray-700 underline">
+            <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
+          </Link>
         </section>
       )}
     </main>

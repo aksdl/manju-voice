@@ -82,6 +82,8 @@ export const ui = {
   visitDone: "Doctor visit done — clear questions",
   englishHints: "English hints",
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
+  whyWarning: "Why this warning?",
+  sourcesLink: "Sources & safety",
   back: "Back",
   micDenied:
     "The microphone is blocked. Tap the lock 🔒 next to the address at the top, turn on Microphone, then reload the page. Or tap the buttons below.",
