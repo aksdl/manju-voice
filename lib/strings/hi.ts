@@ -70,7 +70,7 @@ export const hiUi = {
   setupTitle: "MANJU शुरू कीजिए",
   setupSubtitle: "यह सिर्फ़ एक बार भरना है। घर का कोई भी सदस्य मदद कर सकता है।",
   yourName: "आपका नाम",
-  patientTerm: "मरीज़ को घर में क्या कहते हैं?",
+  patientTerm: "मरीज़ को घर में किस नाम से बुलाते हैं?",
   other: "कुछ और",
   otherPlaceholder: "हिंदी में लिखिए, जैसे दादी",
   patientGender: "मरीज़",
@@ -81,7 +81,7 @@ export const hiUi = {
   save: "सेव कीजिए",
   required: "यह भरना ज़रूरी है।",
   reportButton: "डॉक्टर के लिए रिपोर्ट",
-  loadDemoButton: "डेमो डेटा भरिए",
+  loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
 } as const;
 
