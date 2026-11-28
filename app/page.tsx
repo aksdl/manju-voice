@@ -14,6 +14,7 @@ import {
   type Profile,
 } from "@/lib/storage";
 import { loadDemoData } from "@/lib/demo";
+import { HINDI, setReplyLang } from "@/lib/lang";
 import Setup from "./Setup";
 import Home from "./Home";
 import Sorry from "./Sorry";
@@ -37,6 +38,7 @@ export default function Page() {
 
   const finishSetup = (p: Profile, englishHints: boolean) => {
     clearPatientDied(); // a new profile starts fresh
+    setReplyLang(HINDI); // and in Hindi, until she speaks another language
     saveProfile(p);
     saveSettings({ englishHints });
     setProfile(p);

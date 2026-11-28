@@ -1,19 +1,18 @@
-// POST /api/tts  { text }  →  audio/wav (Sarvam Bulbul, Hindi female voice)
+// POST /api/tts  { text, languageCode? }  →  audio/wav (Sarvam Bulbul, a female voice for that language; default Hindi)
 // No key → 501, and the browser uses its own Hindi voice. The text is always shown on screen too.
 
 import {
+  isReplyLang,
   logSarvamError,
   MAX_TTS_CHARS,
   SARVAM_TIMEOUT_MS,
   SARVAM_TTS_URL,
   sarvamKey,
+  speakerFor,
   TTS_MODEL,
-  TTS_SPEAKER,
 } from "@/lib/sarvam";
 
 export const dynamic = "force-dynamic";
-
-const LANGS = new Set(["hi-IN", "bn-IN", "od-IN", "en-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN", "pa-IN", "ta-IN", "te-IN"]);
 
 export async function POST(req: Request) {
   const key = sarvamKey();
@@ -28,7 +27,7 @@ export async function POST(req: Request) {
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (text === "") return Response.json({ error: "text is required" }, { status: 400 });
   if (text.length > MAX_TTS_CHARS) return Response.json({ error: "text is too long" }, { status: 413 });
-  const languageCode = typeof body.languageCode === "string" && LANGS.has(body.languageCode) ? body.languageCode : "hi-IN";
+  const languageCode = isReplyLang(body.languageCode) ? body.languageCode : "hi-IN";
 
   try {
     const res = await fetch(SARVAM_TTS_URL, {
@@ -38,7 +37,7 @@ export async function POST(req: Request) {
         text,
         language_code: languageCode,
         model: TTS_MODEL,
-        speaker: TTS_SPEAKER,
+        speaker: speakerFor(languageCode),
         pace: 0.9, // a little slower, easier to follow (same as the browser voice)
         speech_sample_rate: 22050,
         output_audio_codec: "wav",

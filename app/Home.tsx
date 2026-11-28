@@ -45,6 +45,7 @@ import {
   type Line,
 } from "@/lib/checkin";
 import type { SymptomName } from "@/lib/parser/types";
+import { getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
 import HindiLine from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
@@ -106,6 +107,23 @@ export default function Home({
   const varsEn = { name: profile.caregiverName, patient: patientTermEn(profile.patientTerm) };
   const dailyQuestion = fill(hi.dailyQuestion[profile.patientGender], vars);
   const telHref = `tel:${profile.hospitalPhone.replace(/[^\d+]/g, "")}`;
+
+  // When she switches language, get the common lines translated in the background, so the
+  // readback, हाँ / नहीं and the warnings are ready in her language when they are needed.
+  const replyLang = useReplyLang();
+  useEffect(() => {
+    if (replyLang === HINDI) return;
+    const v = { name: profile.caregiverName, patient: profile.patientTerm };
+    void prefetch(
+      [
+        hi.yes, hi.no, hi.whatIsWrong, hi.listening, hi.thinking, hi.pressAndSpeak,
+        fill(hi.thanks, v), hi.missedDoseAck, hi.callHospitalButton, hi.callNow,
+        fill(hi.feverWarning, v), hi.redFlagWarning, hi.notHeard, hi.dontKnow,
+        hiUi.reportButton, hiUi.back, fill(hi.dailyQuestion[profile.patientGender], v),
+      ],
+      replyLang,
+    );
+  }, [replyLang, profile]);
 
   const setDraft = (d: Draft | null) => {
     draftRef.current = d;
@@ -180,6 +198,10 @@ export default function Home({
     // Free speech (her check-in, a correction, "since when") goes to Sarvam when its key is set,
     // so she can speak any Indian language. Short answers (हाँ / नहीं, a number) stay with Chrome.
     const freeSpeech = purpose === "checkin" || purpose === "correction" || purpose === "since";
+    // In another language, her short answers (हाँ / नहीं, a number, "since when") also go to Sarvam,
+    // which gives them back in English — our yes/no, number and "since" readers know English words.
+    const otherLanguage = getReplyLang() !== HINDI;
+    const sttMode = purpose === "checkin" || purpose === "correction" || !otherLanguage ? "transcribe" : "translate";
     let showedThinking = false;
     const l = startListening(
       {
@@ -199,17 +221,19 @@ export default function Home({
             setPhase("thinking");
           }
         },
-        onEnd: ({ text, error }) => {
+        onEnd: ({ text, error, languageCode }) => {
           if (id !== listenId.current) return;
           listener.current = null;
           setListening(null);
           setFinalText("");
           setInterimText("");
           if (showedThinking) setPhase(purpose === "correction" ? "readback" : "home");
+          // Reply in the language she just spoke (Sarvam detected it). Hindi switches back.
+          if (text && languageCode && (purpose === "checkin" || purpose === "correction")) setReplyLang(languageCode);
           heard(purpose, text, error);
         },
       },
-      { sarvam: freeSpeech },
+      { sarvam: freeSpeech || otherLanguage, sttMode },
     );
     if (!l) {
       // No speech recognition at all → disable the mic (tap buttons show). A one-off failed start → she can tap again.
@@ -501,7 +525,23 @@ export default function Home({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {replyLang !== HINDI ? (
+          // She spoke another language: MANJU replies in it. One tap goes back to Hindi.
+          <div className="mr-auto flex items-center gap-2 text-base text-gray-700">
+            <span lang={replyLang.split("-")[0]} aria-label={`Replying in ${LANG_NAMES[replyLang]}`}>
+              🗣 {LANG_NAMES[replyLang]}
+            </span>
+            <button
+              type="button"
+              onClick={() => setReplyLang(HINDI)}
+              className="min-h-12 rounded-lg border-2 border-gray-400 px-3 font-semibold"
+              aria-label="Reply in Hindi"
+            >
+              <span lang="hi">{LANG_NAMES[HINDI]}</span>
+            </button>
+          </div>
+        ) : null}
         <label className="flex min-h-12 cursor-pointer items-center gap-2 text-base text-gray-700">
           <input
             type="checkbox"

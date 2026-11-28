@@ -396,9 +396,10 @@ export function parseKeywords(text: string, options: ParseOptions = {}): ParsedE
   };
 }
 
-const NO_WORDS = new Set(["नहीं", "ना", "न", "गलत", "nahi", "na", "no", "galat", "wrong"].map(normalize));
+// English words too: in other languages Sarvam gives her short answers back in English.
+const NO_WORDS = new Set(["नहीं", "ना", "न", "गलत", "nahi", "na", "no", "galat", "wrong", "not", "incorrect", "nope"].map(normalize));
 const YES_WORDS = new Set(
-  ["हां", "हा", "हाँ", "जी", "सही", "ठीक", "बिल्कुल", "हम्म", "haan", "han", "ha", "haa", "yes", "ok", "okay", "sahi", "theek"].map(
+  ["हां", "हा", "हाँ", "जी", "सही", "ठीक", "बिल्कुल", "हम्म", "haan", "han", "ha", "haa", "yes", "ok", "okay", "sahi", "theek", "right", "correct", "yeah", "yup"].map(
     normalize,
   ),
 );

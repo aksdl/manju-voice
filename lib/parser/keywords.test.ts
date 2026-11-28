@@ -132,3 +132,10 @@ test("yes / no answers", () => {
   assert.equal(parseYesNo("जी नहीं"), "no");
   assert.equal(parseYesNo("उल्टी"), null);
 });
+
+test("yes / no in English (Sarvam's English for answers in other languages)", () => {
+  assert.equal(parseYesNo("Yes, that's right."), "yes");
+  assert.equal(parseYesNo("Correct."), "yes");
+  assert.equal(parseYesNo("No, that's wrong."), "no");
+  assert.equal(parseYesNo("That is not right."), "no");
+});

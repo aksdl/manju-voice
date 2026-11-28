@@ -6,6 +6,10 @@
 // - startListening({ sarvam: true }) also records the audio; when she stops, Sarvam (/api/stt)
 //   writes down her words in whatever language she spoke (Hindi, Bengali, Odia, ... auto-detected).
 //   Chrome's live transcript is still shown while she speaks. Any failure → Chrome's text.
+// - Reply language (lib/lang.ts): when she speaks another language, speak() translates each
+//   fixed Hindi line into it and uses Sarvam's voice for that language. Any failure → Hindi.
+
+import { getReplyLang, HINDI, setReplyLang, translate, type ReplyLang } from "./lang";
 
 // ---------- Is the Sarvam upgrade on? ----------
 
@@ -17,7 +21,11 @@ export function checkSarvam(): Promise<boolean> {
     sarvamCheck = fetch("/api/health")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { sarvam?: boolean } | null) => (sarvamOn = d?.sarvam === true))
-      .catch(() => false);
+      .catch(() => false)
+      .then((on) => {
+        if (!on) setReplyLang(HINDI); // no Sarvam (e.g. key removed): back to Hindi
+        return on;
+      });
   }
   return sarvamCheck;
 }
@@ -57,24 +65,25 @@ function pickHindiVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | 
 }
 
 const SARVAM_TTS_MAX_CHARS = 500; // same limit as /api/tts
-const ttsCache = new Map<string, Promise<string | null>>(); // text → object URL of the audio
+const ttsCache = new Map<string, Promise<string | null>>(); // "lang|text" → object URL of the audio
 
 /** Sarvam audio for a text (cached, so repeated lines cost nothing), or null on any failure. */
-function sarvamAudio(text: string): Promise<string | null> {
-  let p = ttsCache.get(text);
+function sarvamAudio(text: string, languageCode: ReplyLang): Promise<string | null> {
+  const key = `${languageCode}|${text}`;
+  let p = ttsCache.get(key);
   if (!p) {
     p = fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, languageCode }),
       signal: AbortSignal.timeout(8000),
     })
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => (b && b.size > 0 ? URL.createObjectURL(b) : null))
       .catch(() => null);
-    ttsCache.set(text, p);
+    ttsCache.set(key, p);
     void p.then((url) => {
-      if (!url) ttsCache.delete(text); // try again next time
+      if (!url) ttsCache.delete(key); // try again next time
     });
   }
   return p;
@@ -90,10 +99,10 @@ function stopAudio(): void {
 }
 
 /** Play Sarvam's voice. Resolves true if it started playing (finish() runs when it ends). */
-async function playSarvam(lines: string[], gen: number, finish: () => void): Promise<boolean> {
+async function playSarvam(lines: string[], languageCode: ReplyLang, gen: number, finish: () => void): Promise<boolean> {
   const text = lines.join(" ");
   if (!sarvamOn || text.length > SARVAM_TTS_MAX_CHARS) return false;
-  const url = await sarvamAudio(text);
+  const url = await sarvamAudio(text, languageCode);
   if (!url || gen !== generation) return false;
   const audio = new Audio(url);
   audio.onended = finish;
@@ -120,7 +129,15 @@ async function speakNow(lines: string[], gen: number, onDone?: () => void): Prom
     if (gen === generation) onDone?.();
   };
 
-  if (await playSarvam(lines, gen, finish)) return;
+  // Her language (translated with Sarvam), else Sarvam's Hindi voice, else the browser's Hindi voice.
+  const to = getReplyLang();
+  if (sarvamOn && to !== HINDI) {
+    const translated = await Promise.all(lines.map((l) => translate(l, to)));
+    if (gen !== generation) return;
+    if (translated.every((l): l is string => !!l) && (await playSarvam(translated, to, gen, finish))) return;
+  }
+  if (gen !== generation) return;
+  if (await playSarvam(lines, HINDI, gen, finish)) return;
   if (gen !== generation) return; // something newer was spoken meanwhile
   if (!ttsSupported()) {
     finish();
@@ -306,9 +323,13 @@ function startRecorder(): { done: () => Promise<Blob | null>; cancel: () => void
 }
 
 /** Sarvam's transcript of the audio ({ text: "" } if it heard nothing), or null on any failure. */
-async function sarvamTranscript(audio: Blob): Promise<{ text: string; languageCode: string | null } | null> {
+async function sarvamTranscript(
+  audio: Blob,
+  mode: SttMode,
+): Promise<{ text: string; languageCode: string | null } | null> {
   const form = new FormData();
   form.append("file", audio, "checkin.webm");
+  form.append("mode", mode);
   try {
     const res = await fetch("/api/stt", { method: "POST", body: form, signal: AbortSignal.timeout(12_000) });
     if (!res.ok) return null;
@@ -322,12 +343,18 @@ async function sarvamTranscript(audio: Blob): Promise<{ text: string; languageCo
   }
 }
 
+/** transcribe: her words in her language. translate: her words in English (for short answers). */
+export type SttMode = "transcribe" | "translate";
+
 /**
  * Start listening. Returns stop/cancel, or null if the browser has no speech recognition.
  * With { sarvam: true } and the upgrade on, her audio is also recorded and Sarvam's transcript
  * (any Indian language) replaces Chrome's Hindi guess when she stops.
  */
-export function startListening(handlers: ListenHandlers, options: { sarvam?: boolean } = {}): Listener | null {
+export function startListening(
+  handlers: ListenHandlers,
+  options: { sarvam?: boolean; sttMode?: SttMode } = {},
+): Listener | null {
   const Ctor = getRecognitionCtor();
   if (!Ctor) return null;
 
@@ -406,7 +433,7 @@ export function startListening(handlers: ListenHandlers, options: { sarvam?: boo
     handlers.onTranscribing?.();
     void (async () => {
       const audio = await recorder.done();
-      const sarvam = audio ? await sarvamTranscript(audio) : null;
+      const sarvam = audio ? await sarvamTranscript(audio, options.sttMode ?? "transcribe") : null;
       // Sarvam's words when it heard something; otherwise Chrome's (also when Sarvam failed).
       if (sarvam && sarvam.text) finishWith(sarvam.text, sarvam.languageCode);
       else finishWith(chromeText, null);

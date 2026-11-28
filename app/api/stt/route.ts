@@ -1,6 +1,8 @@
-// POST /api/stt  (multipart: file = her recorded audio)  →  { transcript, languageCode }
-// Sarvam speech-to-text with automatic language detection (Hindi, Bengali, Odia, Tamil, ... 23 languages),
-// in her own language and script. No key → 501, and the browser keeps Chrome's own transcript.
+// POST /api/stt  (multipart: file = her recorded audio, mode = "transcribe" | "translate")  →  { transcript, languageCode }
+// Sarvam speech-to-text with automatic language detection (Hindi, Bengali, Odia, Tamil, ... 23 languages).
+// transcribe (default): her words in her own language and script (check-ins).
+// translate: her words in English (short answers like yes / no / a number, read by our English+Hindi word lists).
+// languageCode is the language she spoke, in both modes. No key → 501, and the browser keeps Chrome's transcript.
 
 import { logSarvamError, MAX_AUDIO_BYTES, SARVAM_STT_URL, SARVAM_TIMEOUT_MS, sarvamKey, STT_MODEL } from "@/lib/sarvam";
 
@@ -11,8 +13,11 @@ export async function POST(req: Request) {
   if (!key) return Response.json({ error: "key not set" }, { status: 501 });
 
   let file: FormDataEntryValue | null;
+  let mode: "transcribe" | "translate" = "transcribe";
   try {
-    file = (await req.formData()).get("file");
+    const form = await req.formData();
+    file = form.get("file");
+    if (form.get("mode") === "translate") mode = "translate";
   } catch {
     return Response.json({ error: "Body must be multipart form data with a file" }, { status: 400 });
   }
@@ -29,7 +34,7 @@ export async function POST(req: Request) {
   const form = new FormData();
   form.append("file", new Blob([await file.arrayBuffer()], { type }), `checkin.${ext}`);
   form.append("model", STT_MODEL);
-  form.append("mode", "transcribe"); // keep her language and script (not translated)
+  form.append("mode", mode);
   form.append("language_code", "unknown"); // auto-detect the language
 
   try {
