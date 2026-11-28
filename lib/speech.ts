@@ -241,6 +241,24 @@ export function speak(lines: Say | Say[], onDone?: () => void): void {
   }
 }
 
+/**
+ * Prepare Sarvam's voice for lines that must play the instant they are needed (the red-screen
+ * warnings), so there is no network wait then. Each group is what speak() would get in one call.
+ * Runs quietly in the background, one after another; does nothing without the Sarvam key.
+ */
+export async function warmUpVoices(groups: Say[][]): Promise<void> {
+  if (!(await checkSarvam())) return;
+  const to = getReplyLang();
+  for (const group of groups) {
+    if (getReplyLang() !== to) return; // language changed meanwhile: a new warm-up follows
+    const items = group.map((l): SayLine => (typeof l === "string" ? { hi: l } : l));
+    const lines = to === HINDI ? items.map((l) => l.hi) : await inAppLanguage(items, to);
+    if (!lines) continue;
+    const text = lines.join(" ");
+    if (text.length <= SARVAM_TTS_MAX_CHARS) await sarvamAudio(text, to);
+  }
+}
+
 export function stopSpeaking(): void {
   generation++;
   pending = null;

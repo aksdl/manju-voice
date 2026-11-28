@@ -21,7 +21,7 @@ import {
   takeDailyQuestionDue,
   type Profile,
 } from "@/lib/storage";
-import { speak, startListening, stopSpeaking, sttSupported, type Listener } from "@/lib/speech";
+import { speak, startListening, stopSpeaking, sttSupported, warmUpVoices, type Listener } from "@/lib/speech";
 import { parseKeywords, parseYesNo } from "@/lib/parser/keywords";
 import { checkWarnings, type WarningReason } from "@/lib/rules";
 import { loadDemoData } from "@/lib/demo";
@@ -133,6 +133,22 @@ export default function Home({
       ],
       replyLang,
     );
+  }, [replyLang, profile]);
+
+  // Red-screen warnings must be heard the moment the screen turns red: prepare their voice now.
+  useEffect(() => {
+    const v = { name: profile.caregiverName, patient: profile.patientTerm };
+    const vEn = { name: profile.caregiverName, patient: patientTermEn(profile.patientTerm) };
+    const fever = { hi: fill(hi.feverWarning, v), en: fill(enHints.feverWarning, vEn) };
+    const redFlag = { hi: hi.redFlagWarning, en: enHints.redFlagWarning };
+    const callNow = { hi: hi.callNow, en: enHints.callNow };
+    void warmUpVoices([
+      [fever, callNow],
+      [redFlag, callNow],
+      [fever, redFlag, callNow],
+      [{ hi: fill(hi.thanks, v), en: fill(enHints.thanks, vEn) }],
+      [{ hi: hi.whatIsWrong, en: enHints.whatIsWrong }],
+    ]);
   }, [replyLang, profile]);
 
   const setDraft = (d: Draft | null) => {

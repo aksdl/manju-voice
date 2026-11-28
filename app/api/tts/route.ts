@@ -14,6 +14,12 @@ import {
 
 export const dynamic = "force-dynamic";
 
+// MANJU says the same fixed lines again and again: keep the audio in memory (faster, and no repeat cost).
+const cache = new Map<string, Buffer>();
+const MAX_CACHE = 300;
+const wav = (audio: Buffer) =>
+  new Response(new Uint8Array(audio), { headers: { "Content-Type": "audio/wav", "Cache-Control": "private, max-age=86400" } });
+
 export async function POST(req: Request) {
   const key = sarvamKey();
   if (!key) return Response.json({ error: "key not set" }, { status: 501 });
@@ -28,6 +34,9 @@ export async function POST(req: Request) {
   if (text === "") return Response.json({ error: "text is required" }, { status: 400 });
   if (text.length > MAX_TTS_CHARS) return Response.json({ error: "text is too long" }, { status: 413 });
   const languageCode = isReplyLang(body.languageCode) ? body.languageCode : "hi-IN";
+  const cacheKey = `${languageCode}|${text}`;
+  const hit = cache.get(cacheKey);
+  if (hit) return wav(hit);
 
   try {
     const res = await fetch(SARVAM_TTS_URL, {
@@ -51,9 +60,10 @@ export async function POST(req: Request) {
     const data = (await res.json()) as { audios?: unknown };
     const b64 = Array.isArray(data.audios) && typeof data.audios[0] === "string" ? data.audios[0] : "";
     if (!b64) return Response.json({ error: "text-to-speech returned no audio" }, { status: 502 });
-    return new Response(Buffer.from(b64, "base64"), {
-      headers: { "Content-Type": "audio/wav", "Cache-Control": "private, max-age=86400" },
-    });
+    const audio = Buffer.from(b64, "base64");
+    if (cache.size >= MAX_CACHE) cache.clear();
+    cache.set(cacheKey, audio);
+    return wav(audio);
   } catch (err) {
     logSarvamError("text-to-speech", err instanceof Error ? `${err.name}: ${err.message}` : String(err));
     return Response.json({ error: "text-to-speech failed" }, { status: 502 });
