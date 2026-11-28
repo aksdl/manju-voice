@@ -173,7 +173,12 @@ export default function Home({
         href={telHref}
         className="flex min-h-20 items-center justify-center rounded-2xl bg-red-700 px-6 text-center text-[26px] font-bold text-white"
       >
-        <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} />
+        <HindiLine
+          hi={hi.callHospitalButton}
+          en={enHints.callHospitalButton}
+          hints={hints}
+          hintClassName="text-white"
+        />
       </a>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
