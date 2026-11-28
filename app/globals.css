@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+html,
+body {
+  background: #ffffff;
+  color: #111111;
+  font-size: 18px;
+}
