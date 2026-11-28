@@ -29,7 +29,11 @@ export const PARSE_TIMEOUT_MS = 8000;
  * returns something odd, or the text is too long for it, use the same keyword parser right
  * here in the browser — the flow never breaks and the screen never freezes.
  */
-export async function parseText(text: string, patientTerm: string): Promise<ParsedEntry> {
+export async function parseText(
+  text: string,
+  patientTerm: string,
+  previous?: { transcript: string; entry: ParsedEntry }, // a correction: the LLM (if any) merges it
+): Promise<ParsedEntry> {
   if (text.length <= MAX_PARSE_CHARS) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), PARSE_TIMEOUT_MS);
@@ -37,7 +41,7 @@ export async function parseText(text: string, patientTerm: string): Promise<Pars
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, patientTerm }),
+        body: JSON.stringify({ text, patientTerm, previous }),
         signal: controller.signal,
       });
       if (res.ok) {

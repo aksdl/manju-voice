@@ -1,13 +1,23 @@
-// POST /api/parse  { text, patientTerm? }  →  ParsedEntry
-// Session 3: built-in keyword parser only. Session 7 adds the optional LLM path
-// (used only when a key is set on the server, with the keyword parser as fallback).
+// POST /api/parse  { text, patientTerm?, previous?: { transcript, entry } }  →  ParsedEntry
+// With an LLM key on the server (Sarvam / Azure / OpenAI): the LLM, checked and grounded (lib/llm.ts).
+// Without one, or if the LLM fails or is slow: the built-in keyword parser. Same shape either way.
+// `previous` is sent with a correction (after she said नहीं): the LLM merges it; the keyword
+// parser simply replaces the entry with the new words.
 
 import { MAX_PARSE_CHARS, parseKeywords } from "@/lib/parser/keywords";
+import { parseWithLlm, PreviousEntry, type Previous } from "@/lib/llm";
 
 export const dynamic = "force-dynamic";
 
+function readPrevious(x: unknown): Previous | null {
+  const p = x as { transcript?: unknown; entry?: unknown } | null;
+  if (!p || typeof p.transcript !== "string" || p.transcript.length > MAX_PARSE_CHARS) return null;
+  const entry = PreviousEntry.safeParse(p.entry);
+  return entry.success ? { transcript: p.transcript, entry: entry.data } : null;
+}
+
 export async function POST(req: Request) {
-  let body: { text?: unknown; patientTerm?: unknown };
+  let body: { text?: unknown; patientTerm?: unknown; previous?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -22,7 +32,10 @@ export async function POST(req: Request) {
   if (text.length > MAX_PARSE_CHARS) {
     return Response.json({ error: `text is longer than ${MAX_PARSE_CHARS} characters` }, { status: 413 });
   }
-  const patientTerm = typeof body.patientTerm === "string" ? body.patientTerm.slice(0, 40) : undefined;
+  const patientTerm = typeof body.patientTerm === "string" ? body.patientTerm.slice(0, 40) : "";
+  const previous = readPrevious(body.previous);
 
-  return Response.json(parseKeywords(text, { patientTerm }));
+  const keyword = parseKeywords(text, { patientTerm });
+  const llm = await parseWithLlm({ text, patientTerm, previous, keyword });
+  return Response.json(llm ?? keyword);
 }

@@ -251,7 +251,9 @@ export default function Home({
   const understand = async (text: string, purpose: "checkin" | "correction") => {
     setMessage(null);
     setPhase("thinking");
-    const entry = await parseText(text, profile.patientTerm);
+    const before = purpose === "correction" ? draftRef.current : null;
+    const previous = before ? { transcript: before.transcript, entry: before.entry } : undefined;
+    const entry = await parseText(text, profile.patientTerm, previous);
 
     if (entry.patientDied) {
       // Death rule: nothing saved as a check-in, no more prompts. page.tsx shows only "मुझे बहुत दुख है।".
@@ -263,8 +265,10 @@ export default function Home({
     }
     if (hasItems(entry)) {
       failures.current = 0;
-      // Without an LLM, a correction replaces the earlier entry. (Session 7: the LLM merges it.)
-      proceed(newDraft(text, entry));
+      // A correction: the LLM merged it into the earlier entry, so keep both sentences as her words.
+      // Without an LLM (keyword parser), the correction replaces the earlier entry.
+      const merged = previous && entry.source === "llm";
+      proceed(newDraft(merged ? `${previous.transcript} … ${text}` : text, entry));
       return;
     }
     if (purpose === "correction") {

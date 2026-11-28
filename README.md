@@ -20,11 +20,13 @@ All optional. See `.env.example`. To use them, copy it to `.env` and fill in rea
 
 | Variable | Used for |
 |---|---|
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | LLM parsing via OpenAI |
-| `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | LLM parsing via Azure OpenAI |
-| `SARVAM_API_KEY` | Sarvam speech-to-text / text-to-speech |
+| `SARVAM_API_KEY` | LLM parsing via Sarvam (`sarvam-105b-conversations`), used first if set; Sarvam speech-to-text / text-to-speech |
+| `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | LLM parsing via Azure OpenAI (if no Sarvam key) |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | LLM parsing via OpenAI (if neither of the above) |
 
-`GET /api/health` shows which optional features are active, e.g. `{"llm":false,"sarvam":false}`.
+`GET /api/health` shows which optional features are active, e.g. `{"llm":false,"llmProvider":null,"sarvam":false}`.
+
+With an LLM key, the server asks the LLM to pull out only what she said (checked against a fixed shape with zod). If the LLM fails, answers oddly, or takes more than 7 seconds, the built-in keyword parser answers instead. The warning rules are always fixed code, never the LLM.
 
 ## Tests
 
