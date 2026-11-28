@@ -362,6 +362,7 @@ async function sarvamTranscript(
   const form = new FormData();
   form.append("file", audio, "checkin.webm");
   form.append("mode", mode);
+  form.append("expected", getReplyLang()); // the language she chose: wins when Sarvam is unsure
   try {
     const res = await fetch("/api/stt", { method: "POST", body: form, signal: AbortSignal.timeout(12_000) });
     if (!res.ok) return null;

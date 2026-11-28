@@ -239,8 +239,9 @@ export default function Home({
           setFinalText("");
           setInterimText("");
           if (showedThinking) setPhase(purpose === "correction" ? "readback" : "home");
-          // Reply in the language she just spoke (Sarvam detected it). Hindi switches back.
-          if (text && languageCode && (purpose === "checkin" || purpose === "correction")) setReplyLang(languageCode);
+          // She spoke another language in a new check-in (and Sarvam was sure — /api/stt checks that):
+          // reply in it. Never switched in the middle of a correction or a हाँ / नहीं answer.
+          if (text && languageCode && purpose === "checkin") setReplyLang(languageCode);
           heard(purpose, text, error);
         },
       },
