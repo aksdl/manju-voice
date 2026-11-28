@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { hi, patientTerms, type Gender } from "@/lib/strings/hi";
+import { hi, hiUi, patientTerms, type Gender } from "@/lib/strings/hi";
 import { enHints, ui } from "@/lib/strings/en";
 import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
@@ -16,12 +16,25 @@ const choiceClass = (selected: boolean) =>
   }`;
 
 export default function Setup({
+  hints,
   onDone,
   onDemo,
 }: {
+  hints: boolean;
   onDone: (profile: Profile) => void;
   onDemo: (profile: Profile) => void;
 }) {
+  // Hindi label with the English hint underneath when hints are on.
+  const L = (key: keyof typeof hiUi & keyof typeof ui) => (
+    <>
+      <span lang="hi">{hiUi[key]}</span>
+      {hints ? (
+        <span lang="en" className="block text-base font-normal text-gray-600">
+          {ui[key]}
+        </span>
+      ) : null}
+    </>
+  );
   const [name, setName] = useState("");
   const [term, setTerm] = useState("");
   const [otherTerm, setOtherTerm] = useState("");
@@ -60,7 +73,7 @@ export default function Setup({
   };
 
   const error = (show: boolean) =>
-    triedSubmit && show ? <p className="mt-1 text-base font-semibold text-red-700">{ui.required}</p> : null;
+    triedSubmit && show ? <p className="mt-1 text-base font-semibold text-red-700">{L("required")}</p> : null;
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-8 p-6">
@@ -76,19 +89,19 @@ export default function Setup({
       </section>
 
       <div>
-        <h1 className="text-3xl font-bold">{ui.setupTitle}</h1>
-        <p className="mt-1 text-lg text-gray-700">{ui.setupSubtitle}</p>
+        <h1 className="text-3xl font-bold">{L("setupTitle")}</h1>
+        <p className="mt-1 text-lg text-gray-700">{L("setupSubtitle")}</p>
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-7" noValidate>
         <label className="block text-xl font-semibold">
-          {ui.yourName}
+          {L("yourName")}
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           {error(missing.name)}
         </label>
 
         <fieldset>
-          <legend className="text-xl font-semibold">{ui.patientTerm}</legend>
+          <legend className="text-xl font-semibold">{L("patientTerm")}</legend>
           <div className="mt-2 flex flex-wrap gap-3">
             {patientTerms.map((t) => (
               <button key={t.value} type="button" className={choiceClass(term === t.value)} onClick={() => chooseTerm(t.value)}>
@@ -96,7 +109,7 @@ export default function Setup({
               </button>
             ))}
             <button type="button" className={choiceClass(term === OTHER)} onClick={() => chooseTerm(OTHER)}>
-              {ui.other}
+              {L("other")}
             </button>
           </div>
           {term === OTHER ? (
@@ -105,33 +118,33 @@ export default function Setup({
               lang="hi"
               value={otherTerm}
               onChange={(e) => setOtherTerm(e.target.value)}
-              placeholder={ui.otherPlaceholder}
-              aria-label={ui.other}
+              placeholder={hiUi.otherPlaceholder}
+              aria-label={hiUi.other}
             />
           ) : null}
           {error(missing.term)}
         </fieldset>
 
         <fieldset>
-          <legend className="text-xl font-semibold">{ui.patientGender}</legend>
+          <legend className="text-xl font-semibold">{L("patientGender")}</legend>
           <div className="mt-2 flex gap-3">
             <button type="button" className={choiceClass(gender === "f")} onClick={() => setGender("f")}>
-              {ui.female}
+              {L("female")}
             </button>
             <button type="button" className={choiceClass(gender === "m")} onClick={() => setGender("m")}>
-              {ui.male}
+              {L("male")}
             </button>
           </div>
           {error(missing.gender)}
         </fieldset>
 
         <label className="block text-xl font-semibold">
-          {ui.hospitalName}
+          {L("hospitalName")}
           <input className={inputClass} value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} />
         </label>
 
         <label className="block text-xl font-semibold">
-          {ui.hospitalPhone}
+          {L("hospitalPhone")}
           <input
             className={inputClass}
             type="tel"
@@ -144,7 +157,7 @@ export default function Setup({
         </label>
 
         <button type="submit" className="min-h-16 rounded-xl bg-green-800 px-6 text-2xl font-bold text-white">
-          {ui.save}
+          {L("save")}
         </button>
       </form>
     </main>

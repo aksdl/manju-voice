@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fill, hi } from "@/lib/strings/hi";
+import { fill, hi, hiUi } from "@/lib/strings/hi";
 import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
   isThermometerTipDone,
@@ -148,7 +148,14 @@ export default function Home({
           en={listening ? enHints.listening : enHints.pressAndSpeak}
           hints={hints}
         />
-        {!canListen ? <p className="text-center text-lg text-gray-700">{ui.noSpeechSupport}</p> : null}
+        {!canListen ? (
+          <HindiLine
+            className="text-center text-lg text-gray-700"
+            hi={hiUi.noSpeechSupport}
+            en={ui.noSpeechSupport}
+            hints={hints}
+          />
+        ) : null}
       </section>
 
       {listening && (finalText || interimText) ? (
@@ -184,11 +191,11 @@ export default function Home({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {/* Wired up in session 5 (report + demo data). */}
         <button type="button" disabled className="min-h-16 rounded-xl border-2 border-gray-300 px-4 text-xl text-gray-500">
-          {ui.reportButton}
+          <HindiLine hi={hiUi.reportButton} en={ui.reportButton} hints={hints} hintClassName="text-gray-500" />
           <span className="block text-sm">{ui.comingLater}</span>
         </button>
         <button type="button" disabled className="min-h-16 rounded-xl border-2 border-gray-300 px-4 text-xl text-gray-500">
-          {ui.loadDemoButton}
+          <HindiLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} hints={hints} hintClassName="text-gray-500" />
           <span className="block text-sm">{ui.comingLater}</span>
         </button>
       </div>

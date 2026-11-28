@@ -30,7 +30,8 @@ export const enHints = {
   sorry: "I am very sorry.",
 } as const;
 
-// TODO: replace with Hindi once the team provides it (hi.ts TODO list).
+// English for the screen labels: shown as hints under the Hindi in `hiUi` (hi.ts),
+// plus a few English-only lines (demo hint for judges, hints toggle, build-step note).
 export const ui = {
   setupTitle: "Set up MANJU",
   setupSubtitle: "One time only. A family member can help fill this in.",

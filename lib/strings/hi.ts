@@ -64,8 +64,29 @@ export const tapButtons = [
   { symptom: "breathlessness", label: "साँस की तकलीफ़" },
 ] as const;
 
-// What she calls the patient. "अम्मा" is from the spec; मम्मी and पापा are plain
-// Devanagari spellings of Mummy / Papa — TODO: team to confirm.
+// Screen labels NOT in section 7. Written by Claude Code with the team's OK (28 Nov 2026),
+// because they are simple form labels, not spoken safety messages. A native speaker may polish them.
+export const hiUi = {
+  setupTitle: "MANJU शुरू कीजिए",
+  setupSubtitle: "यह सिर्फ़ एक बार भरना है। घर का कोई भी सदस्य मदद कर सकता है।",
+  yourName: "आपका नाम",
+  patientTerm: "मरीज़ को घर में क्या कहते हैं?",
+  other: "कुछ और",
+  otherPlaceholder: "हिंदी में लिखिए, जैसे दादी",
+  patientGender: "मरीज़",
+  female: "महिला",
+  male: "पुरुष",
+  hospitalName: "अस्पताल का नाम",
+  hospitalPhone: "अस्पताल का फ़ोन नंबर",
+  save: "सेव कीजिए",
+  required: "यह भरना ज़रूरी है।",
+  reportButton: "डॉक्टर के लिए रिपोर्ट",
+  loadDemoButton: "डेमो डेटा भरिए",
+  noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
+} as const;
+
+// What she calls the patient. "अम्मा" is from the spec; मम्मी and पापा are the
+// standard Devanagari spellings of Mummy / Papa.
 export const patientTerms = [
   { value: "अम्मा", en: "Amma", gender: "f" as Gender },
   { value: "मम्मी", en: "Mummy", gender: "f" as Gender },
@@ -76,9 +97,3 @@ export const patientTerms = [
 export function fill(text: string, vars: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (match, key: string) => (key in vars ? String(vars[key]) : match));
 }
-
-// TODO (needs Hindi from the team — shown in English for now, see lib/strings/en.ts `ui`):
-// - Setup screen: title, "Your name", "What do you call the patient?", "Other",
-//   "Patient is: Female / Male", "Hospital name", "Hospital phone", "Save"
-// - Home: "Report for doctor", "Load demo data"
-// - Message when the browser has no speech recognition / mic is blocked (session 6)

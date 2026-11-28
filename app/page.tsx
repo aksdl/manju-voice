@@ -38,7 +38,7 @@ export default function Page() {
 
   if (screen === "loading") return null;
   if (screen === "setup" || !profile) {
-    return <Setup onDone={(p) => finishSetup(p, hints)} onDemo={(p) => finishSetup(p, true)} />;
+    return <Setup hints={hints} onDone={(p) => finishSetup(p, hints)} onDemo={(p) => finishSetup(p, true)} />;
   }
   return <Home profile={profile} hints={hints} onHintsChange={changeHints} />;
 }
