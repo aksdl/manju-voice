@@ -74,7 +74,6 @@ export const ui = {
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
   back: "Back",
   hospitalNumber: "Hospital number",
-  demoUndoDeath: "Demo only: said by mistake? Undo",
 } as const;
 
 /** English name for the patient term, for hints (e.g. अम्मा → Amma). */

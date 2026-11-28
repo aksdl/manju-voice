@@ -67,7 +67,6 @@ export default function Page() {
       <Sorry
         hints={hints}
         announce={announceSorry}
-        isDemo={profile.isDemo}
         onUndo={() => {
           clearPatientDied();
           setAnnounceSorry(false);

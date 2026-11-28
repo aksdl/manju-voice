@@ -83,7 +83,7 @@ export const hiUi = {
   reportButton: "डॉक्टर के लिए रिपोर्ट",
   loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
-  back: "वापस जाइए", // red warning screen; added with the team's OK (28 Nov 2026)
+  back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
 } as const;
 
 // What she calls the patient. "अम्मा" is from the spec; मम्मी and पापा are the

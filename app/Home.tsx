@@ -544,7 +544,7 @@ export default function Home({
       </a>
 
       {phase === "home" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={`grid grid-cols-1 gap-3 ${profile.isDemo ? "sm:grid-cols-2" : ""}`}>
           <Link
             href="/report"
             onClick={() => stopSpeaking()}
@@ -552,13 +552,16 @@ export default function Home({
           >
             <HindiLine hi={hiUi.reportButton} en={ui.reportButton} hints={hints} />
           </Link>
-          <button
-            type="button"
-            onClick={loadDemo}
-            className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-xl font-semibold text-gray-800"
-          >
-            <HindiLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} hints={hints} />
-          </button>
+          {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
+          {profile.isDemo ? (
+            <button
+              type="button"
+              onClick={loadDemo}
+              className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-xl font-semibold text-gray-800"
+            >
+              <HindiLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} hints={hints} />
+            </button>
+          ) : null}
         </div>
       ) : null}
 
