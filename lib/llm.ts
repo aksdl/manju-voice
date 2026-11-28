@@ -118,7 +118,7 @@ Reply with one JSON object and nothing else:
   "patientDied": true only if she clearly says the patient has died
 }
 
-Meanings: "diarrhoea" = loose motions / loose or watery stools, in any language (e.g. दस्त, পাতলা পায়খানা, ଝାଡ଼ା). "eating" = ate little or nothing / no appetite. "sleep" = could not sleep. "confusion" = very drowsy, fainting, not recognising people. "breathlessness" = trouble breathing. "bleeding" = any blood. "chest_pain" = pain, tightness or heaviness in the chest (list "pain" too only if she also has pain elsewhere). "no_fluids" = cannot drink, or cannot keep water/anything down. "no_urine" = little or no urine / not passing urine. Nausea ("जी मचलाना") is "other" unless she also says vomiting.
+Meanings: "diarrhoea" = loose motions / loose or watery stools, in any language (e.g. दस्त, পাতলা পায়খানা, ଝାଡ଼ା). "eating" = ate little or nothing / no appetite. "sleep" = could not sleep. "confusion" = very drowsy, fainting, not recognising people. "breathlessness" = trouble breathing. "bleeding" = any blood. "chest_pain" = pain, tightness or heaviness in the chest, in any language (e.g. सीने में दर्द, छाती में दर्द, বুকে ব্যথা, ଛାତିରେ ଯନ୍ତ୍ରଣା, நெஞ்சு வலி, chest pain) — always "chest_pain", never just "pain". "no_fluids" = cannot drink, or cannot keep water/anything down. "no_urine" = little or no urine / not passing urine. Nausea ("जी मचलाना") is "other" unless she also says vomiting.
 Rules:
 - NEVER add anything she did not say. If she says a symptom is NOT there ("बुखार नहीं है"), do not list it.
 - Copy "words", "reason" and "diarrhoeaSince" from her text, in her own language and script. Do not translate or summarise.
@@ -166,7 +166,17 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
   const saidNorm = normalize(said);
   const inSaid = (s: string | null) => !!s && s.trim() !== "" && saidNorm.includes(normalize(s));
 
-  const symptoms = llm.symptoms.map((s) => ({ ...s, words: inSaid(s.words) ? s.words : "" }));
+  let symptoms = llm.symptoms.map((s) => ({ ...s, words: inSaid(s.words) ? s.words : "" }));
+  // Chest pain is not also a separate "pain", unless the pain words are clearly something else.
+  const chest = symptoms.find((s) => s.name === "chest_pain");
+  if (chest) {
+    const c = normalize(chest.words);
+    symptoms = symptoms.filter((s) => {
+      if (s.name !== "pain") return true;
+      const p = normalize(s.words);
+      return p !== "" && c !== "" && !c.includes(p) && !p.includes(c);
+    });
+  }
   let temperatureF = llm.temperatureF !== null && llm.temperatureF >= 90 && llm.temperatureF <= 110 ? llm.temperatureF : null;
   const keywordReason = keyword.medicines.find((m) => !m.taken)?.reason ?? null;
   const medicines = llm.medicines
