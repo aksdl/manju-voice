@@ -71,7 +71,7 @@ export const ui = {
   comingLater: "Coming in a later build step",
   englishHints: "English hints",
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
-  back: "Back", // TODO: Hindi label needed (see hi.ts)
+  back: "Back",
   hospitalNumber: "Hospital number",
   demoUndoDeath: "Demo only: said by mistake? Undo",
 } as const;

@@ -2,7 +2,7 @@
 // (tel:) high enough to be seen without scrolling on a small phone, then what she reported.
 // Every Call tap is logged by the parent.
 
-import { hi } from "@/lib/strings/hi";
+import { hi, hiUi } from "@/lib/strings/hi";
 import { enHints, ui } from "@/lib/strings/en";
 import type { Line } from "@/lib/checkin";
 import HindiLine from "./HindiLine";
@@ -85,7 +85,7 @@ export default function Warning({
           onClick={onBack}
           className="mt-auto min-h-16 rounded-xl border-2 border-red-200 px-4 text-xl text-red-50"
         >
-          {/* TODO: Hindi label needed (see lib/strings/hi.ts) */}← <span lang="en">{ui.back}</span>
+          <HindiLine hi={`← ${hiUi.back}`} en={ui.back} hints={hints} hintClassName="text-red-100" />
         </button>
       </div>
     </main>
