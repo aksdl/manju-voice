@@ -50,6 +50,9 @@ export const enReadbackLabels = {
   confusion: "Very sleepy or fainting",
   missedDose: "Missed dose ({reason})",
   noProblem: "No problem reported",
+  chest_pain: "Chest pain",
+  no_fluids: "Can't drink / keep water down",
+  no_urine: "Little or no urine",
 } as const;
 
 // English for the screen labels: shown as hints under the Hindi in `hiUi` (hi.ts),

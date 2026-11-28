@@ -151,6 +151,16 @@ const SYMPTOM_KEYWORDS: [SymptomName, Phrase[]][] = [
     ]),
   ],
   ["bleeding", phrases(["खून", "khoon", "blood", "bleed"])],
+  ["chest_pain", phrases(["सीने में दर्द", "छाती में दर्द", "सीने में जकड़न", "छाती में जकड़न", "सीने में भारीपन", "chest pain", "chest tightness", "pain in chest", "pain in the chest"])],
+  [
+    "no_fluids",
+    phrases([
+      "पानी नहीं पी", "पानी भी नहीं पी", "पानी तक नहीं", "पानी नहीं रुक", "पानी भी नहीं रुक", "कुछ भी नहीं रुक",
+      "can't drink", "cannot drink", "not drinking", "can't keep water", "cannot keep water", "can't keep anything down",
+      "nothing stays down",
+    ]),
+  ],
+  ["no_urine", phrases(["पेशाब नहीं", "पेशाब बंद", "पेशाब नहीं हुआ", "peshab nahi", "no urine", "not passing urine", "not peeing"])],
   ["confusion", phrases(["बेहोश", "होश नहीं", "पहचान नहीं", "बहुत नींद में", "confus", "unconscious", "faint", "drowsy", "very sleepy", "not recogni"])],
 ];
 
@@ -275,6 +285,15 @@ function findSymptoms(tokens: Token[]): Symptom[] {
   for (const [name, list] of SYMPTOM_KEYWORDS) {
     const matches = findAll(tokens, list, true);
     if (matches.length > 0) byName.set(name, { name, first: matches[0].start, spans: matches, count: null });
+  }
+
+  // "सीने में दर्द" is chest pain, not also a separate "pain" (unless she mentions pain elsewhere too).
+  const chest = byName.get("chest_pain");
+  const pain = byName.get("pain");
+  if (chest && pain) {
+    pain.spans = pain.spans.filter((p) => !chest.spans.some((c) => p.start >= c.start && p.end <= c.end));
+    if (pain.spans.length === 0) byName.delete("pain");
+    else pain.first = pain.spans[0].start;
   }
 
   // Counts: "तीन बार" / "3 बार" goes to the nearest countable symptom within 4 words.

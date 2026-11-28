@@ -21,6 +21,9 @@ export const REPORT_LABELS: Record<ReportSymptom, string> = {
   breathlessness: "Breathlessness",
   bleeding: "Bleeding",
   confusion: "Confusion / drowsiness",
+  chest_pain: "Chest pain",
+  no_fluids: "Not able to drink",
+  no_urine: "Little or no urine",
 };
 const ORDER = Object.keys(REPORT_LABELS) as ReportSymptom[];
 
@@ -62,6 +65,8 @@ export function warningReasonText(r: WarningReason): string {
       return REPORT_LABELS[r.name as ReportSymptom] ?? r.name;
     case "diarrhoea":
       return `Diarrhoea, since: “${r.since}”`;
+    case "count":
+      return `${r.name === "vomiting" ? "Vomiting" : "Diarrhoea"} ${r.count} times`;
   }
 }
 

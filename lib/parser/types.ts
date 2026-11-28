@@ -12,6 +12,10 @@ export type SymptomName =
   | "breathlessness"
   | "bleeding"
   | "confusion"
+  // Added 29 Nov 2026 from the UKONS 24-hour triage tool v3 (see lib/rules.ts):
+  | "chest_pain"
+  | "no_fluids" // can't drink / can't keep water down
+  | "no_urine" // little or no urine
   | "other";
 
 export type Symptom = {

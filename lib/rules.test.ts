@@ -75,3 +75,18 @@ test("diarrhoea in words the Hindi rules can't read → the LLM's Hindi version 
   assert.equal(diarrhoeaTooLong("গতকাল থেকে", null), false); // no Hindi version → no guess
   assert.equal(diarrhoeaTooLong("आज सुबह से", "दो दिन से"), false); // her readable Hindi words win
 });
+
+test("UKONS-based red flags: chest pain, can't drink, no urine", () => {
+  assert.deepEqual(kinds("अम्मा के सीने में दर्द हो रहा है"), ["symptom"]);
+  assert.deepEqual(parseKeywords("अम्मा के सीने में दर्द हो रहा है").symptoms.map((s) => s.name), ["chest_pain"]);
+  assert.deepEqual(kinds("पानी भी नहीं पी पा रही हैं"), ["symptom"]);
+  assert.deepEqual(kinds("सुबह से पेशाब नहीं हुआ"), ["symptom"]);
+  assert.deepEqual(kinds("She has chest pain"), ["symptom"]);
+});
+
+test("UKONS-based red flags: vomiting 6+ times, diarrhoea 7+ times a day", () => {
+  assert.deepEqual(kinds("आज छह बार उल्टी हुई"), ["count"]);
+  assert.deepEqual(kinds("आज 5 बार उल्टी हुई"), []);
+  assert.deepEqual(checkWarnings(parseKeywords("आज 8 बार दस्त हुए, सुबह से")), [{ kind: "count", name: "diarrhoea", count: 8 }]);
+  assert.deepEqual(kinds("आज 4 बार दस्त हुए, सुबह से"), []);
+});

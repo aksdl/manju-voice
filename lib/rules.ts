@@ -6,11 +6,22 @@
 import type { ParsedEntry, SymptomName } from "./parser/types";
 import { sinceHours } from "./parser/keywords.ts";
 
-// PROTOTYPE — based on CDC and NCI patient guidance; must be reviewed by an oncologist before real use.
+// PROTOTYPE — based on CDC and NCI patient guidance and the UKONS triage tool; must be reviewed by an
+// oncologist before real use.
 // CDC: "Call your doctor immediately if you have a temperature of 100.4ºF (38ºC) or higher."
 export const FEVER_F = 100.4;
-export const RED_FLAGS: SymptomName[] = ["breathlessness", "bleeding", "confusion"];
 export const DIARRHOEA_RED_FLAG_HOURS = 24;
+
+// Added 29 Nov 2026 with the team's explicit OK, checked against the UK Oncology Nursing Society (UKONS)
+// "Oncology/Haemato-oncology Triage Line — Triage Assessment Tool, Version 3" (Dec 2024), used by UK
+// chemotherapy helplines (https://ukons.org/news/24-hour-triage-toolkit-version-3-its-here). The tool itself
+// is not reproduced here (its authors do not allow that); these are our own rules, informed by its grades:
+//   chest pain → "Advise URGENT ED for medical assessment";
+//   vomiting 6–10 episodes in 24 hours = grade 3;  diarrhoea 7–9 episodes a day over normal = grade 3;
+//   not able to eat/drink with reduced urine output, and "little or no urine output" = grade 3–4.
+export const RED_FLAGS: SymptomName[] = ["breathlessness", "bleeding", "confusion", "chest_pain", "no_fluids", "no_urine"];
+export const VOMITING_RED_FLAG_COUNT = 6; // times in a day
+export const DIARRHOEA_RED_FLAG_COUNT = 7; // times in a day
 
 // Thermometer readings we accept (section 9). Anything else → "यह नंबर ठीक नहीं लग रहा…"
 export const TEMP_MIN_F = 95;
@@ -24,7 +35,8 @@ export function isValidTemperature(t: number): boolean {
 export type WarningReason =
   | { kind: "fever"; temperatureF: number }
   | { kind: "symptom"; name: SymptomName }
-  | { kind: "diarrhoea"; since: string };
+  | { kind: "diarrhoea"; since: string }
+  | { kind: "count"; name: "vomiting" | "diarrhoea"; count: number }; // many times in a day
 
 /**
  * sinceHi: the LLM's simple-Hindi version of the same words (e.g. Bengali "গতকাল থেকে" → "कल से").
@@ -45,6 +57,12 @@ export function checkWarnings(entry: ParsedEntry): WarningReason[] {
   }
   for (const s of entry.symptoms) {
     if (RED_FLAGS.includes(s.name)) reasons.push({ kind: "symptom", name: s.name });
+    if (s.name === "vomiting" && s.count !== null && s.count >= VOMITING_RED_FLAG_COUNT) {
+      reasons.push({ kind: "count", name: "vomiting", count: s.count });
+    }
+    if (s.name === "diarrhoea" && s.count !== null && s.count >= DIARRHOEA_RED_FLAG_COUNT) {
+      reasons.push({ kind: "count", name: "diarrhoea", count: s.count });
+    }
   }
   if (
     entry.symptoms.some((s) => s.name === "diarrhoea") &&

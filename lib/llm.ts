@@ -68,7 +68,7 @@ function client(): { client: OpenAI; model: string; name: LlmProviderName } | nu
 
 const SYMPTOM_NAMES = [
   "vomiting", "eating", "weakness", "pain", "sleep", "mouth_sores",
-  "diarrhoea", "fever", "breathlessness", "bleeding", "confusion", "other",
+  "diarrhoea", "fever", "breathlessness", "bleeding", "confusion", "chest_pain", "no_fluids", "no_urine", "other",
 ] as const satisfies readonly SymptomName[];
 
 const LlmEntry = z.object({
@@ -104,7 +104,7 @@ She usually speaks everyday Hindi, often mixed with Bhojpuri and English words, 
 
 Reply with one JSON object and nothing else:
 {
-  "symptoms": [{ "name": one of "vomiting" | "eating" | "weakness" | "pain" | "sleep" | "mouth_sores" | "diarrhoea" | "fever" | "breathlessness" | "bleeding" | "confusion" | "other",
+  "symptoms": [{ "name": one of "vomiting" | "eating" | "weakness" | "pain" | "sleep" | "mouth_sores" | "diarrhoea" | "fever" | "breathlessness" | "bleeding" | "confusion" | "chest_pain" | "no_fluids" | "no_urine" | "other",
                  "count": only if she said how many times (e.g. "तीन बार उल्टी" → 3); otherwise null, never a guessed 1,
                  "words": her exact words for this symptom, copied from the text,
                  "severity": "mild" | "moderate" | "severe" only if she said how bad, else null }],
@@ -118,7 +118,7 @@ Reply with one JSON object and nothing else:
   "patientDied": true only if she clearly says the patient has died
 }
 
-Meanings: "diarrhoea" = loose motions / loose or watery stools, in any language (e.g. दस्त, পাতলা পায়খানা, ଝାଡ଼ା). "eating" = ate little or nothing / no appetite. "sleep" = could not sleep. "confusion" = very drowsy, fainting, not recognising people. "breathlessness" = trouble breathing. "bleeding" = any blood. Nausea ("जी मचलाना") is "other" unless she also says vomiting.
+Meanings: "diarrhoea" = loose motions / loose or watery stools, in any language (e.g. दस्त, পাতলা পায়খানা, ଝାଡ଼ା). "eating" = ate little or nothing / no appetite. "sleep" = could not sleep. "confusion" = very drowsy, fainting, not recognising people. "breathlessness" = trouble breathing. "bleeding" = any blood. "chest_pain" = pain, tightness or heaviness in the chest (list "pain" too only if she also has pain elsewhere). "no_fluids" = cannot drink, or cannot keep water/anything down. "no_urine" = little or no urine / not passing urine. Nausea ("जी मचलाना") is "other" unless she also says vomiting.
 Rules:
 - NEVER add anything she did not say. If she says a symptom is NOT there ("बुखार नहीं है"), do not list it.
 - Copy "words", "reason" and "diarrhoeaSince" from her text, in her own language and script. Do not translate or summarise.

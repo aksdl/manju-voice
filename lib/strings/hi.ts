@@ -59,6 +59,10 @@ export const readbackLabels = {
   confusion: "बहुत नींद या बेहोशी",
   missedDose: "गोली नहीं ली ({reason})",
   noProblem: "कोई तकलीफ़ नहीं बताई", // a good day; approved by the team (29 Nov 2026)
+  // New red flags (UKONS), written by Claude Code, approved with them by the team (29 Nov 2026):
+  chest_pain: "सीने में दर्द",
+  no_fluids: "पानी भी न पी पाना",
+  no_urine: "पेशाब न आना",
 } as const;
 
 // Tap-button fallback (section 7). Used from session 6.
