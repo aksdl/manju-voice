@@ -12,6 +12,7 @@ import { fill, hi, hiUi } from "@/lib/strings/hi";
 import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
   addCheckIn,
+  addQuestion,
   isThermometerTipDone,
   logCallTap,
   logWarning,
@@ -56,7 +57,7 @@ import Warning from "./Warning";
 // After this many failed check-ins in a row (silence, noise, unclear), show the tap buttons.
 const FAILURES_BEFORE_TAP_BUTTONS = 2;
 
-type Phase = "home" | "thinking" | "ask" | "readback" | "warning";
+type Phase = "home" | "thinking" | "ask" | "readback" | "question" | "warning";
 // What the open mic is for.
 type ListenFor =
   | "checkin" // her check-in, from Home
@@ -64,7 +65,8 @@ type ListenFor =
   | "readbackAnswer" // हाँ / नहीं to the readback
   | "tempAnswer" // हाँ / नहीं (or a new number) to "{n} डिग्री बुखार, सही है?"
   | "number" // the thermometer number
-  | "since"; // how long the diarrhoea has lasted
+  | "since" // how long the diarrhoea has lasted
+  | "questionAnswer"; // हाँ / नहीं to "क्या यह सवाल डॉक्टर के लिए लिख लूँ?"
 type Asking = { q: Question; line: Line };
 type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string };
 
@@ -97,6 +99,12 @@ export default function Home({
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
+  const [question, setQuestionState] = useState<string | null>(null); // her question, waiting for हाँ / नहीं
+  const questionRef = useRef<string | null>(null);
+  const setQuestion = (q: string | null) => {
+    questionRef.current = q;
+    setQuestionState(q);
+  };
 
   const listener = useRef<Listener | null>(null);
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
@@ -275,6 +283,12 @@ export default function Home({
         return answerNumber(text); // silence too: never stuck on a question
       case "since":
         return answerSince(text);
+      case "questionAnswer": {
+        const answer = text ? parseYesNo(text) : null;
+        if (answer === "yes") saveQuestion();
+        else if (answer === "no") dropQuestion();
+        return; // nothing clear: the हाँ / नहीं buttons are still there
+      }
     }
     if (!text) {
       if (purpose === "correction" && micBlockedRef.current) return startOverWithTaps();
@@ -325,7 +339,16 @@ export default function Home({
     }
     setPhase("home");
     if (entry.isQuestion) {
-      say({ hi: hi.dontKnow, en: enHints.dontKnow }); // never name or suggest a medicine
+      // Never answer, never name or suggest a medicine. Offer to write the question down for the doctor.
+      setQuestion(text);
+      setPhase("question");
+      speak(
+        [
+          { hi: hi.dontKnow, en: enHints.dontKnow },
+          { hi: hi.askSaveQuestion, en: enHints.askSaveQuestion },
+        ],
+        () => listen("questionAnswer"),
+      );
     } else if (entry.generallyUnwell) {
       // "आज तबीयत ठीक नहीं है": a real answer, just not specific. Ask what the trouble is,
       // show the tap buttons, and open the mic for her answer. Nothing is saved yet.
@@ -455,6 +478,25 @@ export default function Home({
     setMessage(null);
     setDemoLoaded(false);
     proceed(newDraft(label, tapEntry(name, label)));
+  };
+
+  /** हाँ: her question goes on the doctor report, in her words. */
+  const saveQuestion = () => {
+    const q = questionRef.current;
+    if (!q) return; // double tap
+    cancelListening();
+    addQuestion(q);
+    setQuestion(null);
+    setPhase("home");
+    say({ hi: hi.missedDoseAck, en: enHints.missedDoseAck }); // "ठीक है, मैंने लिख लिया।"
+  };
+
+  const dropQuestion = () => {
+    if (!questionRef.current) return;
+    cancelListening();
+    setQuestion(null);
+    setPhase("home");
+    say({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
   };
 
   const leaveWarning = () => {
@@ -683,6 +725,21 @@ export default function Home({
           {listeningLine}
           {liveTranscript}
           {messageBox}
+        </>
+      ) : null}
+
+      {phase === "question" && question ? (
+        <>
+          <Readback
+            line={{ hi: `${hi.dontKnow} ${hi.askSaveQuestion}`, en: `${enHints.dontKnow} ${enHints.askSaveQuestion}` }}
+            transcript={question}
+            askedWhatIsWrong={false}
+            hints={hints}
+            onYes={saveQuestion}
+            onNo={dropQuestion}
+          />
+          {listeningLine}
+          {liveTranscript}
         </>
       ) : null}
 

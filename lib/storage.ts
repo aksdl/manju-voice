@@ -27,6 +27,7 @@ const KEYS = {
   warnings: "manju.warnings",
   calls: "manju.calls",
   patientDied: "manju.patientDied",
+  questions: "manju.questions",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -171,11 +172,44 @@ export function logCallTap(from: CallLog["from"], warningId: string | null = nul
   }
 }
 
-/** Wipe all check-ins, warnings and Call taps and put these in their place (demo data). */
-export function replaceRecords(records: { checkIns: CheckIn[]; warnings: WarningLog[]; calls: CallLog[] }): void {
+/** Wipe all check-ins, warnings, Call taps and questions and put these in their place (demo data). */
+export function replaceRecords(records: {
+  checkIns: CheckIn[];
+  warnings: WarningLog[];
+  calls: CallLog[];
+  questions?: DoctorQuestion[];
+}): void {
   write(KEYS.checkIns, records.checkIns);
   write(KEYS.warnings, records.warnings);
   write(KEYS.calls, records.calls);
+  write(KEYS.questions, records.questions ?? []);
+}
+
+// ---------- Her questions for the doctor ----------
+// MANJU never answers a medical question. It offers to write it down (saved only after she says हाँ),
+// and the doctor report lists the questions in her own words, so nothing is forgotten at the visit.
+
+export type DoctorQuestion = {
+  id: string;
+  at: string; // when she asked
+  text: string; // her words, as recognised
+  demo?: boolean;
+};
+
+export function loadQuestions(): DoctorQuestion[] {
+  const list = read<unknown>(KEYS.questions, []);
+  return Array.isArray(list) ? (list as DoctorQuestion[]) : [];
+}
+
+export function addQuestion(text: string): DoctorQuestion {
+  const q: DoctorQuestion = { id: newId(), at: new Date().toISOString(), text };
+  write(KEYS.questions, [...loadQuestions(), q]);
+  return q;
+}
+
+/** After the doctor visit: the questions were asked. */
+export function clearQuestions(): void {
+  write(KEYS.questions, []);
 }
 
 // ---------- Death rule (section 9): stop all prompts and daily questions ----------

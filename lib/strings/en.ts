@@ -30,6 +30,7 @@ export const enHints = {
   sorry: "I am very sorry.",
   askWhatsWrong: "What is troubling {patient}? For example vomiting, fever, pain or weakness. Tell me, or tap a button below.",
   notUnderstood: "I could not understand that well. Please say it again, or tap a button below.",
+  askSaveQuestion: "Shall I write this question down for the doctor?",
 } as const;
 
 // English hints for the readback item labels (same keys as readbackLabels in hi.ts).
@@ -76,6 +77,9 @@ export const ui = {
   loadDemoButton: "Load demo data",
   demoLoaded: "Demo data loaded: 21 days. Tap “Report for doctor” to see it.",
   printButton: "Print / Save as PDF",
+  shareWhatsApp: "Share on WhatsApp",
+  copyText: "Copy as text",
+  visitDone: "Doctor visit done — clear questions",
   englishHints: "English hints",
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
   back: "Back",

@@ -114,7 +114,7 @@ Reply with one JSON object and nothing else:
   "diarrhoeaSinceHindi": the same duration in simple Hindi words such as "कल से", "परसों से", "आज सुबह से", "दो दिन से", "तीन घंटे से", else null,
   "generallyUnwell": true only if she says the patient is unwell / not well / sick but names no specific problem,
   "noProblem": true only if she says the patient is well / fine / better today and names no problem,
-  "isQuestion": true only if she asks a question and reports no symptom,
+  "isQuestion": true only if she asks a question (or says she wants to ask the doctor something) and reports no symptom,
   "patientDied": true only if she clearly says the patient has died
 }
 

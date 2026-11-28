@@ -8,7 +8,15 @@
 
 import { parseKeywords } from "./parser/keywords.ts";
 import { checkWarnings } from "./rules.ts";
-import { clearPatientDied, replaceRecords, type CallLog, type CheckIn, type Profile, type WarningLog } from "./storage.ts";
+import {
+  clearPatientDied,
+  replaceRecords,
+  type CallLog,
+  type CheckIn,
+  type DoctorQuestion,
+  type Profile,
+  type WarningLog,
+} from "./storage.ts";
 
 export const DEMO_PROFILE: Profile = {
   caregiverName: "Sunita",
@@ -47,11 +55,18 @@ const SAYINGS: string[] = [
   /* 21 */ "थोड़ी कमजोरी है",
 ];
 
+// Questions she asked MANJU and chose to save for the doctor (day, her words). Demo content only.
+const QUESTIONS: [number, string][] = [
+  [7, "क्या कीमो के दौरान {p} अंडा खा सकती हैं?"],
+  [12, "{p} के बाल कब तक वापस आएंगे?"],
+  [18, "अगली कीमो से पहले कौन सी जाँच करानी है?"],
+];
+
 /** Build the demo records (no storage). `now` is passed in so tests get fixed dates. */
 export function buildDemoData(
   patientTerm: string,
   now: Date = new Date(),
-): { checkIns: CheckIn[]; warnings: WarningLog[]; calls: CallLog[] } {
+): { checkIns: CheckIn[]; warnings: WarningLog[]; calls: CallLog[]; questions: DoctorQuestion[] } {
   const checkIns: CheckIn[] = [];
   const warnings: WarningLog[] = [];
   const calls: CallLog[] = [];
@@ -78,7 +93,15 @@ export function buildDemoData(
     }
   });
 
-  return { checkIns, warnings, calls };
+  const questions: DoctorQuestion[] = QUESTIONS.map(([day, text], i) => {
+    const at = new Date(now);
+    at.setDate(at.getDate() - (DEMO_DAYS - day));
+    at.setHours(20, 5, 0, 0);
+    if (at > now) at.setTime(now.getTime());
+    return { id: `demo-q-${i + 1}`, at: at.toISOString(), text: text.replaceAll("{p}", patientTerm), demo: true };
+  });
+
+  return { checkIns, warnings, calls, questions };
 }
 
 /** Wipe all entries and save the 21 demo days. Also clears the death rule, so the demo always starts fresh. */

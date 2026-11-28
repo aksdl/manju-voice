@@ -229,6 +229,12 @@ const QUESTION_WORDS = new Set(
   ["क्या", "कैसे", "कब", "कौन", "क्यों", "kya", "kaise", "what", "how", "when", "why", "who", "can", "should", "will", "could", "does", "do", "is", "are"].map(normalize),
 );
 
+// "I want to ask the doctor ..." is a question for the doctor too.
+const ASK_DOCTOR = phrases([
+  "डॉक्टर से पूछना", "डॉक्टर से पूछना है", "डॉक्टर से पूछ", "डाक्टर से पूछ", "पूछना है", "पूछना था",
+  "ask the doctor", "ask doctor", "ask my doctor", "want to ask",
+]);
+
 // "Not well" without a named problem. Checked before WELL, so "तबीयत ठीक नहीं" is never a good day.
 const UNWELL = phrases([
   "तबीयत ठीक नहीं", "तबियत ठीक नहीं", "तबीयत अच्छी नहीं", "तबियत अच्छी नहीं", "तबीयत खराब", "तबियत खराब",
@@ -469,7 +475,10 @@ export function parseKeywords(text: string, options: ParseOptions = {}): ParsedE
   const diarrhoeaSince = symptoms.some((s) => s.name === "diarrhoea") ? findDiarrhoeaSince(tokens) : null;
 
   const foundSomething = symptoms.length > 0 || temperatureF !== null || medicines.length > 0 || patientDied;
-  const isQuestion = !foundSomething && tokens.length > 0 && QUESTION_WORDS.has(tokens[0].norm);
+  const isQuestion =
+    !foundSomething &&
+    tokens.length > 0 &&
+    (QUESTION_WORDS.has(tokens[0].norm) || /\?\s*$/.test(text) || findAll(tokens, ASK_DOCTOR, false).length > 0);
 
   // Nothing specific named: "not well" (→ MANJU asks what the trouble is) or a good day (→ saved).
   const vague = !foundSomething && !isQuestion;

@@ -1,19 +1,18 @@
 "use client";
 
 // Doctor report (CLAUDE.md section 10): one A4 page, English, printable.
-// Summary counts first, then the day-by-day table, warnings, missed doses with her own words.
-// No grades, scores, interpretation or advice.
+// Summary counts first, her questions for the doctor, a day-by-day grid (standard symptom names),
+// warnings, missed doses with her own words. No grades, scores, interpretation or advice.
+// Share on WhatsApp: the same facts as text (a village has WhatsApp, not a printer).
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { loadCheckIns, loadProfile, loadWarnings, type Profile } from "@/lib/storage";
-import { buildReport, fromDayKey, REPORT_LABELS, type Report } from "@/lib/report";
+import { clearQuestions, dayKey, loadCheckIns, loadProfile, loadQuestions, loadWarnings, type Profile } from "@/lib/storage";
+import { buildReport, fromDayKey, REPORT_LABELS, REPORT_TERMS, reportText, type DayRow, type Report } from "@/lib/report";
 import { hiUi } from "@/lib/strings/hi";
 import { patientTermEn, ui } from "@/lib/strings/en";
 import { stopSpeaking } from "@/lib/speech";
 
-const fmtDay = (key: string) =>
-  fromDayKey(key).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDateTime = (iso: string) => {
   const d = new Date(iso);
@@ -26,23 +25,67 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hou
 
 const th = "border border-gray-400 px-1.5 py-0.5 text-left font-semibold";
 const td = "border border-gray-400 px-1.5 py-0.5";
+const GRID_DAYS = 31; // the grid shows at most the last 31 days (fits one A4 page)
 
 export default function ReportPage() {
   const [data, setData] = useState<{ profile: Profile | null; report: Report } | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+
+  const load = () =>
+    setData({ profile: loadProfile(), report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions()) });
 
   // localStorage only exists in the browser, so read it after the first render.
   useEffect(() => {
     stopSpeaking();
-    setData({ profile: loadProfile(), report: buildReport(loadCheckIns(), loadWarnings()) });
+    load();
   }, []);
 
   if (!data) return null;
   const { profile, report } = data;
   const patient = profile ? `${patientTermEn(profile.patientTerm)} (${profile.patientTerm})` : "—";
 
+  const share = async () => {
+    const text = reportText(report, profile, patient);
+    // Phones: the share sheet (WhatsApp is one tap away). Elsewhere: WhatsApp directly (app or WhatsApp Web).
+    const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string }) => Promise<void> };
+    if (nav.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try {
+        await nav.share({ title: "MANJU report", text });
+        return;
+      } catch (e) {
+        if (e instanceof Error && e.name === "AbortError") return; // she closed the share sheet
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(reportText(report, profile, patient));
+      setShareNote("Copied. Paste it into WhatsApp or SMS.");
+    } catch {
+      setShareNote("Could not copy on this browser.");
+    }
+  };
+
+  const visitDone = () => {
+    if (!window.confirm("Doctor visit done? This clears her questions from the report.")) return;
+    clearQuestions();
+    load();
+  };
+
+  const gridRows = report.rows.slice(-GRID_DAYS);
+
   return (
-    <main lang="en" className="mx-auto max-w-3xl p-6 text-base print:max-w-none print:p-0">
+    <main lang="en" className="mx-auto max-w-3xl p-6 text-base [print-color-adjust:exact] print:max-w-none print:p-0">
       <div className="mb-6 flex flex-wrap gap-3 print:hidden">
+        <button
+          type="button"
+          onClick={share}
+          className="flex min-h-16 items-center gap-2 rounded-xl bg-green-700 px-6 text-xl font-bold text-white"
+        >
+          <WhatsAppIcon /> {ui.shareWhatsApp}
+        </button>
         <button
           type="button"
           onClick={() => window.print()}
@@ -57,6 +100,14 @@ export default function ReportPage() {
           <span lang="hi">{hiUi.back}</span>
           <span className="ml-2 text-base font-normal text-gray-600">({ui.back})</span>
         </Link>
+        <button type="button" onClick={copy} className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-lg">
+          {ui.copyText}
+        </button>
+        {shareNote ? (
+          <p className="w-full text-base text-gray-700" role="status">
+            {shareNote}
+          </p>
+        ) : null}
       </div>
 
       {report.isDemo ? (
@@ -90,71 +141,50 @@ export default function ReportPage() {
         ) : null}
       </header>
 
-      {report.rows.length === 0 ? (
+      {report.rows.length === 0 && report.questions.length === 0 ? (
         <p className="my-8 text-xl">No check-ins saved yet.</p>
       ) : (
         <>
-          <section className="mb-3 border-2 border-black p-2">
-            <h2 className="font-bold">Summary (days with the symptom, out of days with a check-in)</h2>
-            <ul className="mt-1 grid grid-cols-1 gap-x-6 sm:grid-cols-2 print:grid-cols-2">
-              {report.summary.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-              <li>Warnings shown: {report.warnings.length}</li>
-            </ul>
+          {report.rows.length > 0 ? (
+            <section className="mb-3 border-2 border-black p-2">
+              <h2 className="font-bold">Summary (days with the symptom, out of days with a check-in)</h2>
+              <ul className="mt-1 grid grid-cols-1 gap-x-6 sm:grid-cols-2 print:grid-cols-2">
+                {report.summary.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+                <li>Warnings shown: {report.warnings.length}</li>
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="mb-3 border-2 border-blue-900 p-2 print:border-black">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-bold">Her questions for you — in her own words</h2>
+              {report.questions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={visitDone}
+                  className="min-h-10 rounded-lg border-2 border-gray-400 px-3 text-sm print:hidden"
+                >
+                  {ui.visitDone}
+                </button>
+              ) : null}
+            </div>
+            {report.questions.length === 0 ? (
+              <p className="text-gray-700">None saved.</p>
+            ) : (
+              <ol className="mt-1 list-decimal pl-6">
+                {report.questions.map((q) => (
+                  <li key={q.at + q.text}>
+                    <span lang="hi">“{q.text}”</span>{" "}
+                    <span className="text-sm text-gray-600">({fmtDateTime(q.at)})</span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
 
-          <section className="mb-3">
-            <h2 className="font-bold">Day by day</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="bg-gray-100 print:bg-white">
-                    <th className={th}>Date</th>
-                    {report.columns.map((c) => (
-                      <th key={c} className={th}>
-                        {c === "fever" ? "Fever (°F)" : REPORT_LABELS[c]}
-                      </th>
-                    ))}
-                    <th className={th}>Missed dose</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.rows.map((r) => (
-                    <tr key={r.day}>
-                      <td className={`${td} whitespace-nowrap`}>{fmtDay(r.day)}</td>
-                      {r.checkedIn ? (
-                        <>
-                          {report.columns.map((c) => {
-                            const s = r.symptoms[c];
-                            const text = !s
-                              ? ""
-                              : c === "fever"
-                                ? (r.maxTempF ?? "✓")
-                                : s.count !== null
-                                  ? `${s.count}×`
-                                  : "✓";
-                            return (
-                              <td key={c} className={`${td} text-center`}>
-                                {text}
-                              </td>
-                            );
-                          })}
-                          <td className={`${td} text-center`}>
-                            {r.missedDoses > 0 ? (r.missedDoses > 1 ? `${r.missedDoses}×` : "✓") : ""}
-                          </td>
-                        </>
-                      ) : (
-                        <td className={`${td} text-gray-600`} colSpan={report.columns.length + 1}>
-                          No check-in
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          {gridRows.length > 0 ? <DayGrid report={report} rows={gridRows} /> : null}
 
           <section className="mb-3">
             <h2 className="font-bold">Warnings shown</h2>
@@ -206,9 +236,93 @@ export default function ReportPage() {
         </>
       )}
 
-      <footer className="mt-4 border-t border-black pt-1 text-center font-semibold">
-        Caregiver-reported. Not a medical opinion.
+      <footer className="mt-4 border-t border-black pt-1 text-center">
+        <p className="font-semibold">Caregiver-reported. Not a medical opinion.</p>
+        <p className="text-xs text-gray-700">
+          Symptom names: NCI CTCAE / PRO-CTCAE terms. Warning rules: CDC fever guidance (100.4°F) and the UKONS
+          24-hour triage tool v3; pending oncologist review.
+        </p>
       </footer>
     </main>
+  );
+}
+
+/** One row per symptom, one square per day: the pattern at a glance (e.g. vomiting days 2–5, fever day 6). */
+function DayGrid({ report, rows }: { report: Report; rows: DayRow[] }) {
+  const cell = "h-6 min-w-6 border border-gray-400 text-center align-middle text-[11px] leading-none";
+  const filled = "bg-gray-800 font-bold text-white";
+  const noCheckIn = "bg-[repeating-linear-gradient(45deg,#e5e7eb,#e5e7eb_2px,#fff_2px,#fff_4px)]";
+  const warnDays = new Set(report.warnings.map((w) => dayKey(new Date(w.at)))); // local day, like the rows
+  const hasWarning = (r: DayRow) => warnDays.has(r.day);
+  const monthOf = (key: string) => fromDayKey(key).toLocaleDateString("en-GB", { month: "short" });
+
+  return (
+    <section className="mb-3">
+      <h2 className="font-bold">Day by day{rows.length < report.rows.length ? ` (last ${rows.length} days)` : ""}</h2>
+      <div className="overflow-x-auto">
+        <table className="border-collapse text-xs">
+          <thead>
+            <tr>
+              <th className="pr-2 text-left font-semibold">
+                {monthOf(rows[0].day)}
+                {monthOf(rows[0].day) !== monthOf(rows[rows.length - 1].day) ? `–${monthOf(rows[rows.length - 1].day)}` : ""}
+              </th>
+              {rows.map((r) => (
+                <th key={r.day} className="min-w-6 text-center font-normal text-gray-700">
+                  {fromDayKey(r.day).getDate()}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {report.columns.map((c) => (
+              <tr key={c}>
+                <th className="whitespace-nowrap pr-2 text-left font-semibold">
+                  {REPORT_LABELS[c]}
+                  {REPORT_TERMS[c] ? <span className="font-normal text-gray-600"> ({REPORT_TERMS[c]})</span> : null}
+                </th>
+                {rows.map((r) => {
+                  if (!r.checkedIn) return <td key={r.day} className={`${cell} ${noCheckIn}`} />;
+                  const s = r.symptoms[c];
+                  const label = !s ? "" : c === "fever" ? (r.maxTempF ? String(Math.round(r.maxTempF)) : "") : (s.count ?? "");
+                  return (
+                    <td key={r.day} className={`${cell} ${s ? filled : ""}`}>
+                      {label}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            <tr>
+              <th className="whitespace-nowrap pr-2 text-left font-semibold">Missed dose</th>
+              {rows.map((r) => (
+                <td key={r.day} className={`${cell} ${!r.checkedIn ? noCheckIn : r.missedDoses > 0 ? filled : ""}`}>
+                  {r.missedDoses > 1 ? r.missedDoses : ""}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th className="whitespace-nowrap pr-2 text-left font-semibold">Warning shown</th>
+              {rows.map((r) => (
+                <td key={r.day} className={`${cell} ${hasWarning(r) ? "bg-red-700 font-bold text-white" : ""}`}>
+                  {hasWarning(r) ? "!" : ""}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1 text-xs text-gray-700">
+        ■ reported that day (number = times, or highest °F for fever) · ▨ no check-in · ! red warning screen shown
+      </p>
+    </section>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.4-.3z" />
+    </svg>
   );
 }

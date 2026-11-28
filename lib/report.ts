@@ -4,7 +4,7 @@
 
 import type { SymptomName } from "./parser/types";
 import type { WarningReason } from "./rules";
-import { dayKey, type CheckIn, type WarningLog } from "./storage.ts";
+import { dayKey, type CheckIn, type DoctorQuestion, type Profile, type WarningLog } from "./storage.ts";
 
 export type ReportSymptom = Exclude<SymptomName, "other">;
 
@@ -27,6 +27,19 @@ export const REPORT_LABELS: Record<ReportSymptom, string> = {
 };
 const ORDER = Object.keys(REPORT_LABELS) as ReportSymptom[];
 
+// The standard medical term doctors use for each (NCI CTCAE v5 / PRO-CTCAE term names), shown in the
+// day-by-day grid so an oncologist recognises them at once. Names only — no grading is done here.
+// https://ctep.cancer.gov/protocoldevelopment/electronic_applications/ctc.htm · https://healthcaredelivery.cancer.gov/pro-ctcae/
+export const REPORT_TERMS: Partial<Record<ReportSymptom, string>> = {
+  eating: "decreased appetite",
+  weakness: "fatigue",
+  sleep: "insomnia",
+  mouth_sores: "oral mucositis",
+  breathlessness: "dyspnea",
+  confusion: "confusion / somnolence",
+  no_urine: "oliguria",
+};
+
 export type DayRow = {
   day: string; // YYYY-MM-DD
   checkedIn: boolean;
@@ -46,6 +59,7 @@ export type Report = {
   summary: string[];
   missedDoses: { at: string; reason: string | null }[];
   warnings: { at: string; reasons: string[]; callTappedAt: string[] }[];
+  questions: { at: string; text: string }[]; // her questions for the doctor, in her words
   isDemo: boolean;
 };
 
@@ -70,7 +84,7 @@ export function warningReasonText(r: WarningReason): string {
   }
 }
 
-export function buildReport(checkIns: CheckIn[], warnings: WarningLog[]): Report {
+export function buildReport(checkIns: CheckIn[], warnings: WarningLog[], questions: DoctorQuestion[] = []): Report {
   const sorted = [...checkIns].sort((a, b) => a.at.localeCompare(b.at));
 
   // One row per day that has check-ins.
@@ -147,6 +161,50 @@ export function buildReport(checkIns: CheckIn[], warnings: WarningLog[]): Report
     warnings: [...warnings]
       .sort((a, b) => a.at.localeCompare(b.at))
       .map((w) => ({ at: w.at, reasons: w.reasons.map(warningReasonText), callTappedAt: w.callTappedAt ?? [] })),
+    questions: [...questions].sort((a, b) => a.at.localeCompare(b.at)).map((q) => ({ at: q.at, text: q.text })),
     isDemo: sorted.some((c) => c.demo === true),
   };
+}
+
+// ---------- Plain-text version, to share on WhatsApp (no printer in the village) ----------
+
+const fmtShort = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const fmtDayKey = (key: string) =>
+  fromDayKey(key).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** The report as a short text message. Same facts as the printed page: counts and her words, no advice. */
+export function reportText(report: Report, profile: Profile | null, patientEn: string): string {
+  const lines: string[] = [];
+  if (report.isDemo) lines.push("DEMO DATA");
+  lines.push("*MANJU — caregiver report for the doctor*");
+  if (profile) {
+    lines.push(
+      `Patient: ${patientEn} · Reported by: ${profile.caregiverName}` +
+        (profile.hospitalName ? ` · Hospital: ${profile.hospitalName}` : ""),
+    );
+  }
+  if (report.firstDay && report.lastDay) {
+    lines.push(
+      `Period: ${fmtDayKey(report.firstDay)} – ${fmtDayKey(report.lastDay)} (${report.rangeDays} days, check-ins on ${report.checkInDays})`,
+    );
+  }
+  lines.push("", "*Summary*", ...report.summary.map((l) => `• ${l}`), `• Warnings shown: ${report.warnings.length}`);
+  if (report.warnings.length > 0) {
+    lines.push("", "*Warnings shown*");
+    for (const w of report.warnings) {
+      lines.push(`• ${fmtShort(w.at)}: ${w.reasons.join(", ")}${w.callTappedAt.length > 0 ? " (Call hospital tapped)" : ""}`);
+    }
+  }
+  if (report.questions.length > 0) {
+    lines.push("", "*Her questions for the doctor (her words)*");
+    for (const q of report.questions) lines.push(`• ${fmtShort(q.at)}: “${q.text}”`);
+  }
+  const reasons = report.missedDoses.filter((m) => m.reason);
+  if (reasons.length > 0) {
+    lines.push("", "*Missed doses — her reasons*");
+    for (const m of reasons) lines.push(`• ${fmtShort(m.at)}: “${m.reason}”`);
+  }
+  lines.push("", "_Caregiver-reported. Not a medical opinion._");
+  return lines.join("\n");
 }
