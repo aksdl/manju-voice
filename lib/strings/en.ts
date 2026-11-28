@@ -1,0 +1,59 @@
+// English hints shown in small grey text under the Hindi lines (demo mode / hints toggle),
+// plus English placeholders for UI labels whose Hindi is still TODO (see hi.ts).
+
+import { patientTerms } from "./hi";
+
+export const enHints = {
+  pressAndSpeak: "Tap the button and speak.",
+  thermometerTip: "During chemo, always keep a thermometer at home.",
+  dailyQuestion: "Hello {name} ji. How is {patient} today?",
+  listening: "Listening...",
+  thinking: "Understanding...",
+  tryDemo: "Try the demo",
+  readback: "I understood: {items}. Is that right?",
+  yes: "Yes",
+  no: "No",
+  thanks: "Thank you. Take care of {patient}.",
+  whatIsWrong: "Tell me what is wrong.",
+  missedDoseAck: "Okay, I have written it down.",
+  feverWarning: "{patient} has a fever. During chemo this is an emergency.",
+  redFlagWarning: "This may be a danger sign.",
+  callNow: "Call the hospital now. If the call does not connect, go to the nearest hospital.",
+  callHospitalButton: "Call hospital",
+  dontKnow: "I don't know this. Please ask the doctor.",
+  notHeard: "I could not hear you. Hold the phone closer and speak again.",
+  tempConfirm: "{n} degrees fever, is that right?",
+  tempInvalid: "This number does not look right. Tell me the number on the thermometer again.",
+  feverNoNumber:
+    "Measure with a thermometer and tell me. If you have no thermometer, ask a neighbour or the ASHA worker to measure. If {patient} feels very hot or is shivering, do not wait: call the hospital now.",
+  diarrhoeaSince: "Since when has the diarrhoea been going on?",
+  sorry: "I am very sorry.",
+} as const;
+
+// TODO: replace with Hindi once the team provides it (hi.ts TODO list).
+export const ui = {
+  setupTitle: "Set up MANJU",
+  setupSubtitle: "One time only. A family member can help fill this in.",
+  demoHint: "Judges: tap here to see MANJU with a demo profile.",
+  yourName: "Your name",
+  patientTerm: "What do you call the patient?",
+  other: "Other",
+  otherPlaceholder: "Type in Hindi, e.g. दादी",
+  patientGender: "Patient is",
+  female: "Female",
+  male: "Male",
+  hospitalName: "Hospital name",
+  hospitalPhone: "Hospital phone",
+  save: "Save",
+  required: "Please fill in this field.",
+  reportButton: "Report for doctor",
+  loadDemoButton: "Load demo data",
+  comingLater: "Coming in a later build step",
+  englishHints: "English hints",
+  noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",
+} as const;
+
+/** English name for the patient term, for hints (e.g. अम्मा → Amma). */
+export function patientTermEn(term: string): string {
+  return patientTerms.find((t) => t.value === term)?.en ?? term;
+}
