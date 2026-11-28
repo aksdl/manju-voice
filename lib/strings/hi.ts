@@ -44,6 +44,14 @@ export const hi = {
   // Amber (UKONS "review within 24 hours"). DRAFT by Claude Code, for the team's review (29 Nov 2026).
   amberWarning: "यह आज ही अस्पताल को बताना ज़रूरी है। आज ही फ़ोन कीजिए।",
   severe: "बहुत ज़्यादा", // "दर्द (बहुत ज़्यादा)"; DRAFT
+  // Weekly "how are you?" for the caregiver — gender-neutral. DRAFT for the team's review (29 Nov 2026).
+  carerAsk: "{name} जी, अपना भी ध्यान रखिए। आपका मन कैसा है?",
+  carerOk: "ठीक है",
+  carerHard: "मुश्किल है",
+  carerOkReply: "अच्छा लगा सुनकर। अपना ध्यान रखिए।",
+  carerHardReply: "ऐसे समय में किसी से बात करने से मदद मिलती है। टेली-मानस पर मुफ़्त बात कीजिए: 14416। दिन-रात, आपकी भाषा में।",
+  callTeleManas: "टेली-मानस को फ़ोन (14416)",
+  listenReport: "डॉक्टर से मिलने से पहले सुनिए", // spoken report; DRAFT
 } as const;
 
 // Readback item labels (section 7). Used from session 3.

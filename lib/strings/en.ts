@@ -1,7 +1,7 @@
 // English hints shown in small grey text under the Hindi lines (demo mode / hints toggle),
 // plus English placeholders for UI labels whose Hindi is still TODO (see hi.ts).
 
-import { patientTerms } from "./hi";
+import { patientTerms } from "./hi.ts";
 
 export const enHints = {
   pressAndSpeak: "Tap the button and speak.",
@@ -33,6 +33,13 @@ export const enHints = {
   askSaveQuestion: "Shall I write this question down for the doctor?",
   amberWarning: "The hospital needs to know about this today. Please call them today.",
   severe: "severe",
+  carerAsk: "{name} ji, take care of yourself too. How are you feeling?",
+  carerOk: "I'm okay",
+  carerHard: "It's hard",
+  carerOkReply: "Good to hear. Take care of yourself.",
+  carerHardReply: "At times like this, talking to someone helps. Call Tele-MANAS free on 14416 — day and night, in your language.",
+  callTeleManas: "Call Tele-MANAS (14416)",
+  listenReport: "Listen before the doctor visit",
 } as const;
 
 // English hints for the readback item labels (same keys as readbackLabels in hi.ts).

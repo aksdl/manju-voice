@@ -96,6 +96,15 @@ export default function SourcesPage() {
         ))}
       </ul>
 
+      <h2 className={h2}>For the caregiver</h2>
+      <p>
+        Once a week MANJU asks how the caregiver is; if it is hard, it offers{" "}
+        <a href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=1866498" target="_blank" rel="noopener noreferrer" className={a}>
+          Tele-MANAS
+        </a>{" "}
+        (14416), the Government of India&apos;s free 24×7 mental-health helpline in many languages. Her answer is not stored.
+      </p>
+
       <h2 className={h2}>Speech, languages and AI</h2>
       <ul className="list-disc pl-6">
         <li>No keys: the browser&apos;s own speech recognition and voice (Chrome), and MANJU&apos;s built-in keyword parser.</li>

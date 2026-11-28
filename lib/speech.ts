@@ -114,22 +114,54 @@ function stopAudio(): void {
 }
 
 /** Play Sarvam's voice. Resolves true if it started playing (finish() runs when it ends). */
-async function playSarvam(lines: string[], languageCode: ReplyLang, gen: number, finish: () => void): Promise<boolean> {
-  const text = lines.join(" ");
-  if (!sarvamOn || text.length > SARVAM_TTS_MAX_CHARS) return false;
-  const url = await sarvamAudio(text, languageCode);
-  if (!url || gen !== generation) return false;
-  const audio = new Audio(url);
-  audio.onended = finish;
-  audio.onerror = finish;
-  currentAudio = audio;
-  try {
-    await audio.play();
-  } catch {
-    currentAudio = null;
-    return false;
+/** Lines grouped into pieces of at most `max` characters (a single longer line is its own piece). */
+function chunks(lines: string[], max: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const l of lines) {
+    if (cur && (cur + " " + l).length > max) {
+      out.push(cur);
+      cur = l;
+    } else cur = cur ? `${cur} ${l}` : l;
   }
-  setTimeout(finish, text.length * 200 + 8000); // never leave the flow waiting
+  if (cur) out.push(cur);
+  return out;
+}
+
+/**
+ * Play Sarvam's voice. Resolves true if it started playing (finish() runs when the last part ends).
+ * Long text (e.g. the spoken report) is played as several parts, each within Sarvam's limit.
+ */
+async function playSarvam(lines: string[], languageCode: ReplyLang, gen: number, finish: () => void): Promise<boolean> {
+  if (!sarvamOn) return false;
+  const parts = chunks(lines, SARVAM_TTS_MAX_CHARS);
+  if (parts.some((p) => p.length > SARVAM_TTS_MAX_CHARS)) return false;
+  const urls = parts.map((p) => sarvamAudio(p, languageCode)); // fetch all parts at once
+  const first = await urls[0];
+  if (!first || gen !== generation) return false;
+
+  const playPart = async (i: number): Promise<boolean> => {
+    const url = await urls[i];
+    if (gen !== generation) return true;
+    if (!url) {
+      finish();
+      return true;
+    }
+    const audio = new Audio(url);
+    audio.onended = () => (i + 1 < urls.length ? void playPart(i + 1) : finish());
+    audio.onerror = finish;
+    currentAudio = audio;
+    try {
+      await audio.play();
+      return true;
+    } catch {
+      currentAudio = null;
+      return false;
+    }
+  };
+  if (!(await playPart(0))) return false;
+  const chars = parts.reduce((n, p) => n + p.length, 0);
+  setTimeout(finish, chars * 200 + 8000); // never leave the flow waiting
   return true;
 }
 

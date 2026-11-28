@@ -11,7 +11,11 @@ import { clearQuestions, dayKey, loadCheckIns, loadProfile, loadQuestions, loadW
 import { buildReport, fromDayKey, REPORT_LABELS, REPORT_TERMS, reportText, type DayRow, type Report } from "@/lib/report";
 import { hiUi } from "@/lib/strings/hi";
 import { patientTermEn, ui } from "@/lib/strings/en";
-import { stopSpeaking } from "@/lib/speech";
+import { speak, stopSpeaking } from "@/lib/speech";
+import { briefingLines } from "@/lib/briefing";
+import { hi as hiStr } from "@/lib/strings/hi";
+import { enHints } from "@/lib/strings/en";
+import HindiLine from "../HindiLine";
 
 const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDateTime = (iso: string) => {
@@ -30,6 +34,7 @@ const GRID_DAYS = 31; // the grid shows at most the last 31 days (fits one A4 pa
 export default function ReportPage() {
   const [data, setData] = useState<{ profile: Profile | null; report: Report } | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [briefing, setBriefing] = useState(false); // spoken summary shown + playing
 
   const load = () =>
     setData({ profile: loadProfile(), report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions()) });
@@ -78,6 +83,30 @@ export default function ReportPage() {
 
   return (
     <main lang="en" className="mx-auto max-w-3xl p-6 text-base [print-color-adjust:exact] print:max-w-none print:p-0">
+      {/* For her: the report read aloud in her language before the visit (the page itself is English). */}
+      {briefingLines(report).length > 0 ? (
+        <section className="mb-4 print:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setBriefing(true);
+              speak(briefingLines(report));
+            }}
+            className="flex min-h-20 w-full items-center justify-center gap-3 rounded-2xl bg-purple-800 px-6 text-[24px] font-bold text-white"
+          >
+            <span aria-hidden="true">🔊</span>
+            <HindiLine hi={hiStr.listenReport} en={enHints.listenReport} hints={false} />
+          </button>
+          {briefing ? (
+            <div className="mt-3 flex flex-col gap-1 rounded-2xl border-2 border-purple-800 p-4 text-[20px]">
+              {briefingLines(report).map((l) => (
+                <HindiLine key={l.hi} hi={l.hi} en={l.en} hints={false} />
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
       <div className="mb-6 flex flex-wrap gap-3 print:hidden">
         <button
           type="button"

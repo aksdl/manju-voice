@@ -103,3 +103,15 @@ test("report: empty when there are no check-ins", () => {
   assert.deepEqual(r.summary, []);
   assert.equal(r.isDemo, false);
 });
+
+test("spoken report for her (briefing): counts in Hindi, her questions, then 'show the doctor'", async () => {
+  const { briefingLines } = await import("./briefing.ts");
+  const lines = briefingLines(buildReport(demo.checkIns, demo.warnings, demo.questions)).map((l) => l.hi);
+  assert.equal(lines[0], "पिछले 21 दिनों में:");
+  assert.ok(lines.includes("उल्टी: 4 दिन, एक दिन में 3 बार तक।"));
+  assert.ok(lines.includes("बुखार: 1 दिन, सबसे ज़्यादा 101.2 डिग्री।"));
+  assert.ok(lines.includes("गोली नहीं ली: 6 बार।"));
+  assert.ok(lines.includes("लाल चेतावनी: 1 बार।"));
+  assert.ok(lines.includes("डॉक्टर के लिए आपके 3 सवाल लिखे हैं।"));
+  assert.equal(lines[lines.length - 1], "यह रिपोर्ट डॉक्टर को दिखाइए।");
+});

@@ -30,6 +30,7 @@ const KEYS = {
   questions: "manju.questions",
   finance: "manju.finance",
   financeOfferClosed: "manju.financeOfferClosed",
+  carerCheckAt: "manju.carerCheckAt",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -270,4 +271,22 @@ export function closeFinanceOffer(): void {
 export function resetFinance(): void {
   write(KEYS.finance, null);
   write(KEYS.financeOfferClosed, false);
+  write(KEYS.carerCheckAt, null); // demo: the weekly "how are you?" shows again too
+}
+
+// ---------- "How are you?" for the caregiver (private: never on the doctor report) ----------
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** Once a week, from her third day with MANJU. */
+export function isCarerCheckDue(now: Date = new Date()): boolean {
+  const last = read<string | null>(KEYS.carerCheckAt, null);
+  if (last && now.getTime() - new Date(last).getTime() < WEEK_MS) return false;
+  const first = loadCheckIns().reduce<string | null>((m, c) => (m === null || c.at < m ? c.at : m), null);
+  return !!first && (now.getTime() - new Date(first).getTime()) / 86_400_000 >= 2;
+}
+
+/** Asked (answered or put off): ask again in a week. Only the date is kept, not her answer. */
+export function markCarerCheckDone(): void {
+  write(KEYS.carerCheckAt, new Date().toISOString());
 }

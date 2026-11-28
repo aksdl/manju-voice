@@ -14,7 +14,9 @@ import {
   addCheckIn,
   addQuestion,
   closeFinanceOffer,
+  isCarerCheckDue,
   isFinanceOfferDue,
+  markCarerCheckDone,
   isThermometerTipDone,
   logCallTap,
   logWarning,
@@ -104,6 +106,7 @@ export default function Home({
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
   const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
+  const [carer, setCarer] = useState<"ask" | "ok" | "hard" | null>(null); // weekly "how are you?"
   const [question, setQuestionState] = useState<string | null>(null); // her question, waiting for हाँ / नहीं
   const questionRef = useRef<string | null>(null);
   const setQuestion = (q: string | null) => {
@@ -190,9 +193,16 @@ export default function Home({
       lines.push({ hi: hi.thermometerTip, en: enHints.thermometerTip });
     }
     if (takeDailyQuestionDue()) lines.push({ hi: dailyQuestion, en: fill(enHints.dailyQuestion, varsEn) });
-    lines.push({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
+    // One gentle extra at most: the money-help offer first; otherwise the weekly "how are you?".
+    const offer = isFinanceOfferDue();
+    setFinanceOffer(offer);
+    if (!offer && isCarerCheckDue()) {
+      setCarer("ask");
+      lines.push({ hi: fill(hi.carerAsk, vars), en: fill(enHints.carerAsk, varsEn) });
+    } else {
+      lines.push({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
+    }
     speak(lines);
-    setFinanceOffer(isFinanceOfferDue());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyQuestion]);
 
@@ -797,6 +807,55 @@ export default function Home({
       >
         <HindiLine hi={hi.callHospitalButton} en={enHints.callHospitalButton} hints={hints} hintClassName="text-white" />
       </a>
+
+      {phase === "home" && carer ? (
+        // For the caregiver herself. Private: only the date is kept, never her answer.
+        <section className="rounded-2xl border-2 border-purple-700 bg-purple-50 p-4">
+          {carer === "ask" ? (
+            <>
+              <HindiLine className="text-[22px] font-semibold" hi={fill(hi.carerAsk, vars)} en={fill(enHints.carerAsk, varsEn)} hints={hints} />
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    markCarerCheckDone();
+                    setCarer("ok");
+                    speak({ hi: hi.carerOkReply, en: enHints.carerOkReply });
+                  }}
+                  className="min-h-20 rounded-xl border-2 border-purple-700 bg-white px-3 text-[24px] font-bold"
+                >
+                  <span aria-hidden="true">🙂 </span>
+                  <HindiLine hi={hi.carerOk} en={enHints.carerOk} hints={hints} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markCarerCheckDone();
+                    setCarer("hard");
+                    speak({ hi: hi.carerHardReply, en: enHints.carerHardReply });
+                  }}
+                  className="min-h-20 rounded-xl border-2 border-purple-700 bg-white px-3 text-[24px] font-bold"
+                >
+                  <span aria-hidden="true">😔 </span>
+                  <HindiLine hi={hi.carerHard} en={enHints.carerHard} hints={hints} />
+                </button>
+              </div>
+            </>
+          ) : carer === "ok" ? (
+            <HindiLine className="text-[22px] font-semibold" hi={hi.carerOkReply} en={enHints.carerOkReply} hints={hints} />
+          ) : (
+            <>
+              <HindiLine className="text-[22px] font-semibold" hi={hi.carerHardReply} en={enHints.carerHardReply} hints={hints} />
+              <a
+                href="tel:14416"
+                className="mt-3 flex min-h-16 items-center justify-center rounded-xl bg-purple-800 px-4 text-center text-xl font-bold text-white"
+              >
+                <HindiLine hi={`📞 ${hi.callTeleManas}`} en={enHints.callTeleManas} hints={hints} hintClassName="text-white" />
+              </a>
+            </>
+          )}
+        </section>
+      ) : null}
 
       {phase === "home" && financeOffer ? (
         // From her third day: a gentle, one-time offer (the team's Round-1 "day 3" idea).
