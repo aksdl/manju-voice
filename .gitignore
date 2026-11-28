@@ -16,3 +16,6 @@ next-env.d.ts
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Personal notes, not part of the app
+my_style.md
