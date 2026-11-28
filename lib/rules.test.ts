@@ -68,3 +68,10 @@ test("valid thermometer range is 95–107", () => {
   assert.equal(isValidTemperature(94.9), false);
   assert.equal(isValidTemperature(108), false);
 });
+
+test("diarrhoea in words the Hindi rules can't read → the LLM's Hindi version is read by the same fixed rule", () => {
+  assert.equal(diarrhoeaTooLong("গতকাল থেকে", "कल से"), true); // Bengali "since yesterday" → 36 h
+  assert.equal(diarrhoeaTooLong("আজ সকাল থেকে", "आज सुबह से"), false); // Bengali "since this morning" → 12 h
+  assert.equal(diarrhoeaTooLong("গতকাল থেকে", null), false); // no Hindi version → no guess
+  assert.equal(diarrhoeaTooLong("आज सुबह से", "दो दिन से"), false); // her readable Hindi words win
+});

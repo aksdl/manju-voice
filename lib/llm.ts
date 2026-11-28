@@ -7,7 +7,7 @@
 import OpenAI, { AzureOpenAI } from "openai";
 import { z } from "zod";
 import type { ParsedEntry, SymptomName } from "./parser/types";
-import { normalize, parseSince } from "./parser/keywords";
+import { normalize, parseSince, sinceHours } from "./parser/keywords";
 import { RED_FLAGS } from "./rules";
 
 // The browser waits at most 8 s for /api/parse. Give up on the LLM a little earlier,
@@ -89,6 +89,7 @@ const LlmEntry = z.object({
     .max(5)
     .default([]),
   diarrhoeaSince: z.string().max(100).nullable().default(null),
+  diarrhoeaSinceHindi: z.string().max(60).nullable().default(null),
   isQuestion: z.boolean().default(false),
   patientDied: z.boolean().default(false),
 });
@@ -97,7 +98,7 @@ const LlmEntry = z.object({
 export const PreviousEntry = LlmEntry;
 
 const SYSTEM_PROMPT = `You read what a family caregiver in India said about a cancer patient on chemotherapy, and extract ONLY what she actually said.
-She speaks everyday Hindi, often mixed with Bhojpuri and English words. The text comes from speech recognition and may have small errors.
+She usually speaks everyday Hindi, often mixed with Bhojpuri and English words, but she may speak any Indian language (Bengali, Odia, Tamil, Telugu, Marathi, ...). Handle every language the same way. The text comes from speech recognition and may have small errors.
 
 Reply with one JSON object and nothing else:
 {
@@ -108,11 +109,12 @@ Reply with one JSON object and nothing else:
   "temperatureF": the thermometer number she said (e.g. 101 or 100.4), exactly as said, never converted or guessed, else null,
   "medicines": [{ "taken": false, "reason": her exact words for why, copied from the text, or null }] — only for a dose she says was missed or refused,
   "diarrhoeaSince": her exact words for how long the diarrhoea has lasted (e.g. "कल से"), else null,
+  "diarrhoeaSinceHindi": the same duration in simple Hindi words such as "कल से", "परसों से", "आज सुबह से", "दो दिन से", "तीन घंटे से", else null,
   "isQuestion": true only if she asks a question and reports no symptom,
   "patientDied": true only if she clearly says the patient has died
 }
 
-Meanings: "eating" = ate little or nothing / no appetite. "sleep" = could not sleep. "confusion" = very drowsy, fainting, not recognising people. "breathlessness" = trouble breathing. "bleeding" = any blood. Nausea ("जी मचलाना") is "other" unless she also says vomiting.
+Meanings: "diarrhoea" = loose motions / loose or watery stools, in any language (e.g. दस्त, পাতলা পায়খানা, ଝାଡ଼ା). "eating" = ate little or nothing / no appetite. "sleep" = could not sleep. "confusion" = very drowsy, fainting, not recognising people. "breathlessness" = trouble breathing. "bleeding" = any blood. Nausea ("जी मचलाना") is "other" unless she also says vomiting.
 Rules:
 - NEVER add anything she did not say. If she says a symptom is NOT there ("बुखार नहीं है"), do not list it.
 - Copy "words", "reason" and "diarrhoeaSince" from her text, in her own language and script. Do not translate or summarise.
@@ -167,6 +169,12 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
     .filter((m) => !m.taken)
     .map((m) => ({ taken: false, reason: inSaid(m.reason) ? m.reason : keywordReason }));
   let diarrhoeaSince = inSaid(llm.diarrhoeaSince) ? llm.diarrhoeaSince : parseSince(said);
+  // The Hindi version only counts when it belongs to her own (grounded) words.
+  let diarrhoeaSinceHi = inSaid(llm.diarrhoeaSince) ? llm.diarrhoeaSinceHindi : null;
+  // A "since when" only exists for diarrhoea: if the LLM gave one but forgot the symptom, add it.
+  if (inSaid(llm.diarrhoeaSince) && !symptoms.some((s) => s.name === "diarrhoea")) {
+    symptoms.push({ name: "diarrhoea", count: null, words: "", severity: null });
+  }
 
   // Safety net from the keyword parser (which only read her newest words):
   // - first check-in: a danger sign, fever or diarrhoea it found is never lost;
@@ -180,7 +188,10 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
   }
   temperatureF ??= keyword.temperatureF;
   diarrhoeaSince ??= keyword.diarrhoeaSince;
-  if (!symptoms.some((s) => s.name === "diarrhoea")) diarrhoeaSince = null;
+  if (!symptoms.some((s) => s.name === "diarrhoea")) {
+    diarrhoeaSince = null;
+    diarrhoeaSinceHi = null;
+  }
 
   const found = symptoms.length > 0 || temperatureF !== null || medicines.length > 0 || llm.patientDied;
   if (!found && !keyword.unclear && !keyword.isQuestion) return keyword; // the LLM missed what the keywords found
@@ -191,11 +202,37 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
     temperatureF,
     medicines,
     diarrhoeaSince,
+    diarrhoeaSinceHi,
     isQuestion,
     patientDied: llm.patientDied,
     unclear: !found && !isQuestion,
     source: "llm",
   };
+}
+
+const readableHi = (s: string | null | undefined) => !!s && sinceHours(s) !== null;
+
+/** "গতকাল থেকে" → "कल से". Null on any failure or an answer the rule can't read. */
+async function sinceInHindi(c: { client: OpenAI; model: string }, since: string): Promise<string | null> {
+  try {
+    const res = await c.client.chat.completions.create({
+      model: c.model,
+      temperature: 0,
+      max_tokens: 40,
+      messages: [
+        {
+          role: "system",
+          content:
+            'Rewrite the time phrase in simple Hindi, like "कल से", "परसों से", "आज सुबह से", "दो दिन से", "तीन घंटे से", "एक हफ्ते से". Reply with only the Hindi words.',
+        },
+        { role: "user", content: since },
+      ],
+    });
+    const hi = (res.choices[0]?.message?.content ?? "").trim().replace(/^["'“]|["'”।.]$/g, "").slice(0, 60);
+    return readableHi(hi) ? hi : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -228,7 +265,13 @@ export async function parseWithLlm(args: {
       return null;
     }
     const said = args.previous ? `${args.previous.transcript} ${args.text}` : args.text;
-    return ground(parsed.data, said, args.keyword, args.previous !== null);
+    const entry = ground(parsed.data, said, args.keyword, args.previous !== null);
+    // Diarrhoea "since when" in words the fixed Hindi rule can't read (another language), and the
+    // LLM gave no Hindi version: ask one small, focused question for it. The rule still decides.
+    if (entry.diarrhoeaSince && sinceHours(entry.diarrhoeaSince) === null && !readableHi(entry.diarrhoeaSinceHi)) {
+      entry.diarrhoeaSinceHi = await sinceInHindi(c, entry.diarrhoeaSince);
+    }
+    return entry;
   } catch (err) {
     // Log the reason only (never the key), then fall back.
     const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);

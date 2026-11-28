@@ -1,12 +1,33 @@
-// Browser speech helpers (no keys needed).
+// Speech helpers. Default (no keys): the browser's own speech.
 // - speak(): window.speechSynthesis with a hi-IN voice. The text is always shown on screen too.
 // - startListening(): webkitSpeechRecognition, hi-IN, live (interim) transcript.
-// The Sarvam upgrade arrives in a later session.
+// Upgrade when SARVAM_API_KEY is set on the server (the key stays on the server):
+// - speak() plays Sarvam's Hindi voice (/api/tts), cached per line; any failure → browser voice.
+// - startListening({ sarvam: true }) also records the audio; when she stops, Sarvam (/api/stt)
+//   writes down her words in whatever language she spoke (Hindi, Bengali, Odia, ... auto-detected).
+//   Chrome's live transcript is still shown while she speaks. Any failure → Chrome's text.
+
+// ---------- Is the Sarvam upgrade on? ----------
+
+let sarvamOn = false; // set once /api/health answers
+let sarvamCheck: Promise<boolean> | null = null;
+
+export function checkSarvam(): Promise<boolean> {
+  if (!sarvamCheck) {
+    sarvamCheck = fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { sarvam?: boolean } | null) => (sarvamOn = d?.sarvam === true))
+      .catch(() => false);
+  }
+  return sarvamCheck;
+}
+if (typeof window !== "undefined") void checkSarvam();
 
 // ---------- Text-to-speech ----------
 
 let voicesReady: Promise<SpeechSynthesisVoice[]> | null = null;
 let liveUtterances: SpeechSynthesisUtterance[] = []; // keep references (Chrome may drop unreferenced ones)
+let currentAudio: HTMLAudioElement | null = null; // Sarvam voice playing now
 let pending: { lines: string[]; onDone?: () => void; gen: number } | null = null;
 let gestureListenerAttached = false;
 // Goes up on every speak() / stopSpeaking(). An onDone only fires if nothing newer has started,
@@ -35,9 +56,62 @@ function pickHindiVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | 
   return hindi.find((v) => v.lang.toLowerCase().replace("_", "-") === "hi-in") ?? hindi[0] ?? null;
 }
 
+const SARVAM_TTS_MAX_CHARS = 500; // same limit as /api/tts
+const ttsCache = new Map<string, Promise<string | null>>(); // text → object URL of the audio
+
+/** Sarvam audio for a text (cached, so repeated lines cost nothing), or null on any failure. */
+function sarvamAudio(text: string): Promise<string | null> {
+  let p = ttsCache.get(text);
+  if (!p) {
+    p = fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => (b && b.size > 0 ? URL.createObjectURL(b) : null))
+      .catch(() => null);
+    ttsCache.set(text, p);
+    void p.then((url) => {
+      if (!url) ttsCache.delete(text); // try again next time
+    });
+  }
+  return p;
+}
+
+function stopAudio(): void {
+  if (currentAudio) {
+    currentAudio.onended = null;
+    currentAudio.onerror = null;
+    currentAudio.pause();
+    currentAudio = null;
+  }
+}
+
+/** Play Sarvam's voice. Resolves true if it started playing (finish() runs when it ends). */
+async function playSarvam(lines: string[], gen: number, finish: () => void): Promise<boolean> {
+  const text = lines.join(" ");
+  if (!sarvamOn || text.length > SARVAM_TTS_MAX_CHARS) return false;
+  const url = await sarvamAudio(text);
+  if (!url || gen !== generation) return false;
+  const audio = new Audio(url);
+  audio.onended = finish;
+  audio.onerror = finish;
+  currentAudio = audio;
+  try {
+    await audio.play();
+  } catch {
+    currentAudio = null;
+    return false;
+  }
+  setTimeout(finish, text.length * 200 + 8000); // never leave the flow waiting
+  return true;
+}
+
 async function speakNow(lines: string[], gen: number, onDone?: () => void): Promise<void> {
-  const synth = window.speechSynthesis;
-  synth.cancel();
+  stopAudio();
+  if (ttsSupported()) window.speechSynthesis.cancel();
   liveUtterances = [];
   let finished = false;
   const finish = () => {
@@ -45,8 +119,17 @@ async function speakNow(lines: string[], gen: number, onDone?: () => void): Prom
     finished = true;
     if (gen === generation) onDone?.();
   };
-  const voices = await loadVoices();
+
+  if (await playSarvam(lines, gen, finish)) return;
   if (gen !== generation) return; // something newer was spoken meanwhile
+  if (!ttsSupported()) {
+    finish();
+    return;
+  }
+
+  const synth = window.speechSynthesis;
+  const voices = await loadVoices();
+  if (gen !== generation) return;
   const voice = pickHindiVoice(voices);
   // Voices are known but none is Hindi: an English voice would garble Devanagari. Text stays on screen.
   if (voices.length > 0 && !voice) {
@@ -79,13 +162,13 @@ function hasUserActivation(): boolean {
  * Speak Hindi lines in order (replaces anything currently being spoken).
  * onDone runs when the last line finishes (or at once if the browser cannot speak Hindi),
  * but not if something else is spoken or listening starts first.
- * Chrome blocks speech until the user has touched the page once, so on a fresh page
+ * Chrome blocks sound until the user has touched the page once, so on a fresh page
  * load the lines wait for the first tap anywhere.
  */
 export function speak(lines: string | string[], onDone?: () => void): void {
   const gen = ++generation;
   const list = (Array.isArray(lines) ? lines : [lines]).filter((l) => l.trim() !== "");
-  if (!ttsSupported() || list.length === 0) {
+  if (typeof window === "undefined" || list.length === 0 || (!ttsSupported() && !sarvamOn)) {
     if (onDone) setTimeout(() => gen === generation && onDone(), 0);
     return;
   }
@@ -114,6 +197,7 @@ export function speak(lines: string | string[], onDone?: () => void): void {
 export function stopSpeaking(): void {
   generation++;
   pending = null;
+  stopAudio();
   if (ttsSupported()) window.speechSynthesis.cancel();
   liveUtterances = [];
 }
@@ -149,25 +233,101 @@ export function sttSupported(): boolean {
 
 export const SILENCE_STOP_MS = 2000; // stop ~2 s after she stops talking
 export const HARD_STOP_MS = 60_000; // never record more than 60 s
+const SARVAM_HARD_STOP_MS = 28_000; // Sarvam takes at most 30 s of audio per request
 const NO_SPEECH_STOP_MS = 8000; // nothing at all heard
+const MIN_AUDIO_BYTES = 2000; // smaller than this is silence
 
 export type ListenResult = {
   text: string; // everything heard (may be empty)
   error: string | null; // e.g. "not-allowed", "no-speech", "network"
   hitTimeLimit: boolean;
+  languageCode: string | null; // from Sarvam, e.g. "bn-IN"; null with Chrome only
 };
 
 export type ListenHandlers = {
   onUpdate: (finalText: string, interimText: string) => void;
+  /** The mic closed and Sarvam is writing down her words (only with the Sarvam upgrade). */
+  onTranscribing?: () => void;
   onEnd: (result: ListenResult) => void;
+};
+
+export type Listener = {
+  stop: () => void; // stop and keep what was heard
+  cancel: () => void; // stop and throw it away (no Sarvam call)
 };
 
 function tidy(s: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
 
-/** Start listening. Returns a stop() function, or null if the browser has no speech recognition. */
-export function startListening(handlers: ListenHandlers): { stop: () => void } | null {
+/** Record the mic alongside Chrome's recognition, for Sarvam. Null if the browser can't. */
+function startRecorder(): { done: () => Promise<Blob | null>; cancel: () => void } | null {
+  if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
+  let recorder: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  let cancelled = false;
+  const chunks: Blob[] = [];
+  const release = () => stream?.getTracks().forEach((t) => t.stop());
+
+  const ready = navigator.mediaDevices
+    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+    .then((s) => {
+      stream = s;
+      if (cancelled) return release();
+      recorder = new MediaRecorder(s);
+      recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
+      recorder.start();
+    })
+    .catch(() => undefined); // no recording: Chrome's text is used
+
+  return {
+    done: async () => {
+      await ready;
+      const r = recorder;
+      if (!r || r.state === "inactive") {
+        release();
+        return null;
+      }
+      const stopped = new Promise<void>((res) => (r.onstop = () => res()));
+      r.stop();
+      await stopped;
+      release();
+      const blob = new Blob(chunks, { type: r.mimeType || "audio/webm" });
+      return blob.size >= MIN_AUDIO_BYTES ? blob : null;
+    },
+    cancel: () => {
+      cancelled = true;
+      void ready.then(() => {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+        release();
+      });
+    },
+  };
+}
+
+/** Sarvam's transcript of the audio ({ text: "" } if it heard nothing), or null on any failure. */
+async function sarvamTranscript(audio: Blob): Promise<{ text: string; languageCode: string | null } | null> {
+  const form = new FormData();
+  form.append("file", audio, "checkin.webm");
+  try {
+    const res = await fetch("/api/stt", { method: "POST", body: form, signal: AbortSignal.timeout(12_000) });
+    if (!res.ok) return null;
+    const d = (await res.json()) as { transcript?: unknown; languageCode?: unknown };
+    return {
+      text: typeof d.transcript === "string" ? tidy(d.transcript) : "",
+      languageCode: typeof d.languageCode === "string" ? d.languageCode : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Start listening. Returns stop/cancel, or null if the browser has no speech recognition.
+ * With { sarvam: true } and the upgrade on, her audio is also recorded and Sarvam's transcript
+ * (any Indian language) replaces Chrome's Hindi guess when she stops.
+ */
+export function startListening(handlers: ListenHandlers, options: { sarvam?: boolean } = {}): Listener | null {
   const Ctor = getRecognitionCtor();
   if (!Ctor) return null;
 
@@ -176,7 +336,7 @@ export function startListening(handlers: ListenHandlers): { stop: () => void } |
   const rec = new Ctor();
   rec.lang = "hi-IN";
   rec.interimResults = true;
-  rec.continuous = true; // we decide when to stop (silence / tap / 60 s)
+  rec.continuous = true; // we decide when to stop (silence / tap / time limit)
   rec.maxAlternatives = 1;
 
   let finalText = "";
@@ -184,7 +344,10 @@ export function startListening(handlers: ListenHandlers): { stop: () => void } |
   let error: string | null = null;
   let hitTimeLimit = false;
   let ended = false;
+  let cancelled = false;
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const recorder = options.sarvam && sarvamOn ? startRecorder() : null;
 
   const stop = () => {
     try {
@@ -199,10 +362,13 @@ export function startListening(handlers: ListenHandlers): { stop: () => void } |
     silenceTimer = setTimeout(stop, ms);
   };
 
-  const hardTimer = setTimeout(() => {
-    hitTimeLimit = true;
-    stop();
-  }, HARD_STOP_MS);
+  const hardTimer = setTimeout(
+    () => {
+      hitTimeLimit = true;
+      stop();
+    },
+    recorder ? SARVAM_HARD_STOP_MS : HARD_STOP_MS,
+  );
 
   rec.onresult = (e) => {
     // Rebuild from all results each time, so corrections from the recogniser replace earlier guesses.
@@ -228,15 +394,43 @@ export function startListening(handlers: ListenHandlers): { stop: () => void } |
     ended = true;
     clearTimeout(silenceTimer);
     clearTimeout(hardTimer);
-    handlers.onEnd({ text: tidy(`${finalText} ${interimText}`), error, hitTimeLimit });
+    const chromeText = tidy(`${finalText} ${interimText}`);
+    const finishWith = (text: string, languageCode: string | null) => {
+      if (!cancelled) handlers.onEnd({ text, error, hitTimeLimit, languageCode });
+    };
+    if (!recorder || cancelled || error === "not-allowed") {
+      recorder?.cancel();
+      finishWith(chromeText, null);
+      return;
+    }
+    handlers.onTranscribing?.();
+    void (async () => {
+      const audio = await recorder.done();
+      const sarvam = audio ? await sarvamTranscript(audio) : null;
+      // Sarvam's words when it heard something; otherwise Chrome's (also when Sarvam failed).
+      if (sarvam && sarvam.text) finishWith(sarvam.text, sarvam.languageCode);
+      else finishWith(chromeText, null);
+    })();
   };
 
   try {
     rec.start();
   } catch {
     clearTimeout(hardTimer);
+    recorder?.cancel();
     return null;
   }
   armSilenceTimer(NO_SPEECH_STOP_MS);
-  return { stop };
+  return {
+    stop,
+    cancel: () => {
+      cancelled = true;
+      recorder?.cancel();
+      try {
+        rec.abort();
+      } catch {
+        // already stopped
+      }
+    },
+  };
 }

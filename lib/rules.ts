@@ -26,9 +26,14 @@ export type WarningReason =
   | { kind: "symptom"; name: SymptomName }
   | { kind: "diarrhoea"; since: string };
 
-export function diarrhoeaTooLong(since: string | null): boolean {
+/**
+ * sinceHi: the LLM's simple-Hindi version of the same words (e.g. Bengali "গতকাল থেকে" → "कल से").
+ * Used only when her own words can't be read (another language). The hours and the 24-hour limit
+ * are still worked out here, by the same fixed code as for Hindi.
+ */
+export function diarrhoeaTooLong(since: string | null, sinceHi: string | null = null): boolean {
   if (!since) return false;
-  const hours = sinceHours(since);
+  const hours = sinceHours(since) ?? (sinceHi ? sinceHours(sinceHi) : null);
   return hours !== null && hours > DIARRHOEA_RED_FLAG_HOURS;
 }
 
@@ -41,7 +46,10 @@ export function checkWarnings(entry: ParsedEntry): WarningReason[] {
   for (const s of entry.symptoms) {
     if (RED_FLAGS.includes(s.name)) reasons.push({ kind: "symptom", name: s.name });
   }
-  if (entry.symptoms.some((s) => s.name === "diarrhoea") && diarrhoeaTooLong(entry.diarrhoeaSince)) {
+  if (
+    entry.symptoms.some((s) => s.name === "diarrhoea") &&
+    diarrhoeaTooLong(entry.diarrhoeaSince, entry.diarrhoeaSinceHi ?? null)
+  ) {
     reasons.push({ kind: "diarrhoea", since: entry.diarrhoeaSince! });
   }
   return reasons;

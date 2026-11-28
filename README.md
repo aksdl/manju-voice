@@ -26,6 +26,11 @@ All optional. See `.env.example`. To use them, copy it to `.env` and fill in rea
 
 `GET /api/health` shows which optional features are active, e.g. `{"llm":false,"llmProvider":null,"sarvam":false}`.
 
+### Languages
+
+- **No keys:** Chrome's speech recognition in Hindi (English words mixed in are fine).
+- **With `SARVAM_API_KEY`:** she can speak **any of 23 Indian languages** (Hindi, Bengali, Odia, Tamil, Telugu, Marathi, ...). Chrome still shows the live transcript, and when she stops, Sarvam (`saaras:v4`, auto-detect) writes down her words in her own language; the Sarvam LLM understands them. Replies stay in Hindi. Recording stops after 28 seconds (Sarvam's limit is 30). MANJU also speaks with Sarvam's Hindi voice (`bulbul:v3`). Any Sarvam error → the browser's speech, silently. Privacy: with this key, the audio of a check-in is sent to Sarvam to be written down; MANJU itself stores no audio.
+
 With an LLM key, the server asks the LLM to pull out only what she said (checked against a fixed shape with zod). If the LLM fails, answers oddly, or takes more than 7 seconds, the built-in keyword parser answers instead. The warning rules are always fixed code, never the LLM.
 
 ## Tests

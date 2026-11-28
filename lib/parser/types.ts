@@ -26,6 +26,9 @@ export type ParsedEntry = {
   temperatureF: number | null;
   medicines: { taken: boolean; reason: string | null }[];
   diarrhoeaSince: string | null; // her words, e.g. "कल से"
+  // LLM only: the same duration in simple Hindi words, for languages the Hindi rules can't read
+  // (e.g. Bengali "গতকাল থেকে" → "कल से"). The fixed rules use it only when they can't read diarrhoeaSince.
+  diarrhoeaSinceHi?: string | null;
   isQuestion: boolean;
   patientDied: boolean;
   unclear: boolean;

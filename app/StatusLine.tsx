@@ -21,7 +21,7 @@ export default function StatusLine() {
   return (
     <p className="text-sm text-gray-500">
       AI parsing: {health.llm ? `on (${PROVIDER_NAMES[health.llmProvider ?? ""] ?? "LLM"})` : "key not set"} · Sarvam
-      voice: {health.sarvam ? "key set (voice upgrade not built yet)" : "key not set"}
+      voice: {health.sarvam ? "on (speak any Indian language)" : "key not set"}
     </p>
   );
 }

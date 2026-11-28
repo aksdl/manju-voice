@@ -20,7 +20,7 @@ import {
   takeDailyQuestionDue,
   type Profile,
 } from "@/lib/storage";
-import { speak, startListening, stopSpeaking, sttSupported } from "@/lib/speech";
+import { speak, startListening, stopSpeaking, sttSupported, type Listener } from "@/lib/speech";
 import { parseKeywords, parseYesNo } from "@/lib/parser/keywords";
 import { checkWarnings, type WarningReason } from "@/lib/rules";
 import { loadDemoData } from "@/lib/demo";
@@ -95,7 +95,7 @@ export default function Home({
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
 
-  const listener = useRef<{ stop: () => void } | null>(null);
+  const listener = useRef<Listener | null>(null);
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
   const draftRef = useRef<Draft | null>(null); // same as `draft`, readable from callbacks
   const greeted = useRef(false);
@@ -147,7 +147,7 @@ export default function Home({
   useEffect(
     () => () => {
       listenId.current++;
-      listener.current?.stop();
+      listener.current?.cancel();
     },
     [],
   );
@@ -161,7 +161,7 @@ export default function Home({
   /** Close the mic and ignore anything it heard (e.g. she tapped हाँ while it was open). */
   const cancelListening = () => {
     listenId.current++;
-    listener.current?.stop();
+    listener.current?.cancel();
     listener.current = null;
     setListening(null);
     setFinalText("");
@@ -177,21 +177,40 @@ export default function Home({
       return;
     }
     const id = listenId.current;
-    const l = startListening({
-      onUpdate: (f, i) => {
-        if (id !== listenId.current) return;
-        setFinalText(f);
-        setInterimText(i);
+    // Free speech (her check-in, a correction, "since when") goes to Sarvam when its key is set,
+    // so she can speak any Indian language. Short answers (हाँ / नहीं, a number) stay with Chrome.
+    const freeSpeech = purpose === "checkin" || purpose === "correction" || purpose === "since";
+    let showedThinking = false;
+    const l = startListening(
+      {
+        onUpdate: (f, i) => {
+          if (id !== listenId.current) return;
+          setFinalText(f);
+          setInterimText(i);
+        },
+        onTranscribing: () => {
+          // Mic closed; Sarvam is writing down her words: "समझ रही हूँ..." (never a frozen screen).
+          if (id !== listenId.current) return;
+          setListening(null);
+          setFinalText("");
+          setInterimText("");
+          if (purpose === "checkin" || purpose === "correction") {
+            showedThinking = true;
+            setPhase("thinking");
+          }
+        },
+        onEnd: ({ text, error }) => {
+          if (id !== listenId.current) return;
+          listener.current = null;
+          setListening(null);
+          setFinalText("");
+          setInterimText("");
+          if (showedThinking) setPhase(purpose === "correction" ? "readback" : "home");
+          heard(purpose, text, error);
+        },
       },
-      onEnd: ({ text, error }) => {
-        if (id !== listenId.current) return;
-        listener.current = null;
-        setListening(null);
-        setFinalText("");
-        setInterimText("");
-        heard(purpose, text, error);
-      },
-    });
+      { sarvam: freeSpeech },
+    );
     if (!l) {
       // No speech recognition at all → disable the mic (tap buttons show). A one-off failed start → she can tap again.
       if (!sttSupported()) setCanListen(false);
