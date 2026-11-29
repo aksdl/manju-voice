@@ -32,6 +32,7 @@ export const enHints = {
   notUnderstood: "I could not understand that well. Please say it again, or tap a button below.",
   askSaveQuestion: "Shall I write this question down for the doctor?",
   amberWarning: "The hospital needs to know about this today. Please call them today.",
+  hearAgain: "To hear this again, press this button.",
   severe: "severe",
   carerAsk: "{name} ji, take care of yourself too. How are you feeling?",
   carerOk: "I'm okay",

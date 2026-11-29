@@ -24,6 +24,8 @@ export default function Warning({
   hints,
   onCall,
   onBack,
+  onReplay,
+  hintActive = false,
 }: {
   level?: "red" | "amber"; // amber: "call the hospital today" (UKONS review within 24 hours)
   headlines: Line[];
@@ -36,6 +38,8 @@ export default function Warning({
   hints: boolean;
   onCall: () => void;
   onBack: () => void;
+  onReplay: () => void; // 🔊 hear the warning again
+  hintActive?: boolean; // "दोबारा सुनने के लिए ये बटन दबाएं" is being spoken: the button pulses
 }) {
   const [showWhy, setShowWhy] = useState(false);
   const amber = level === "amber";
@@ -46,7 +50,15 @@ export default function Warning({
   return (
     <main className={`min-h-screen ${t.main}`} role="alert">
       <div className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
-        <WarningIcon />
+        {/* Red: the warning triangle. Yellow: "call, today" (📞 🕐) — the difference is visible without reading. */}
+        {amber ? (
+          <p className="text-center text-6xl" aria-hidden="true">
+            📞 🕐
+          </p>
+        ) : (
+          <WarningIcon />
+        )}
+
 
         {headlines.map((l) => (
           <HindiLine
@@ -83,6 +95,24 @@ export default function Warning({
           {hospitalName ? <span className="block text-xl font-semibold">{hospitalName}</span> : null}
           <span aria-label={ui.hospitalNumber}>{hospitalPhone}</span>
         </p>
+
+        {/* 🔊 hear it again: MANJU says so aloud while this button pulses (she may not read). */}
+        <button
+          type="button"
+          onClick={onReplay}
+          className={`press flex items-center gap-4 self-center rounded-full bg-white/95 py-2 pl-2 pr-5 text-left shadow-md transition-transform ${
+            hintActive ? "call-pulse scale-105 ring-4 ring-white" : ""
+          } ${amber ? "text-gray-900" : "text-red-900"}`}
+          aria-label={enHints.hearAgain}
+        >
+          <span
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-3xl ${amber ? "bg-amber-400" : "bg-red-700"}`}
+            aria-hidden="true"
+          >
+            🔊
+          </span>
+          <HindiLine className="text-lg font-semibold leading-snug" hi={hi.hearAgain} en={enHints.hearAgain} hints={hints} hintClassName="text-gray-600" />
+        </button>
 
         <section className={`rounded-2xl bg-white p-4 ${amber ? "text-gray-900" : "text-red-900"}`}>
           <ul className="flex flex-col gap-2 text-[26px] font-bold">

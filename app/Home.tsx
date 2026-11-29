@@ -165,6 +165,7 @@ export default function Home({
       [redFlag, callNow],
       [fever, redFlag, callNow],
       [amber],
+      [{ hi: hi.hearAgain, en: enHints.hearAgain }],
       [{ hi: fill(hi.thanks, v), en: fill(enHints.thanks, vEn) }],
       [{ hi: hi.whatIsWrong, en: enHints.whatIsWrong }],
     ]);
@@ -484,8 +485,7 @@ export default function Home({
       refreshWeek();
       setWarning({ id: log.id, reasons, transcript: d.transcript, level, escalated });
       setPhase("warning");
-      if (level === "red") speak([...warningHeadlines(reasons, profile), { hi: hi.callNow, en: enHints.callNow }]);
-      else speak({ hi: hi.amberWarning, en: enHints.amberWarning });
+      speakWarning(level, reasons);
       return;
     }
     setPhase("home");
@@ -548,6 +548,20 @@ export default function Home({
     say({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
   };
 
+  // The warning, then "दोबारा सुनने के लिए ये बटन दबाएं" while the 🔊 button pulses.
+  const [replayHint, setReplayHint] = useState(false);
+  const speakWarning = (level: Level, reasons: WarningReason[]) => {
+    setReplayHint(false);
+    const main =
+      level === "red"
+        ? [...warningHeadlines(reasons, profile), { hi: hi.callNow, en: enHints.callNow }]
+        : [{ hi: hi.amberWarning, en: enHints.amberWarning }];
+    speak(main, () => {
+      setReplayHint(true);
+      speak({ hi: hi.hearAgain, en: enHints.hearAgain }, () => setReplayHint(false));
+    });
+  };
+
   const leaveWarning = () => {
     stopSpeaking();
     setWarning(null);
@@ -599,6 +613,8 @@ export default function Home({
         hints={hints}
         onCall={() => logCallTap("warning", warning.id)}
         onBack={leaveWarning}
+        onReplay={() => speakWarning(warning.level, warning.reasons)}
+        hintActive={replayHint}
       />
     );
   }
