@@ -4,7 +4,6 @@
 // (tel:) high enough to be seen without scrolling on a small phone, then what she reported.
 // Every Call tap is logged by the parent.
 
-import { useState } from "react";
 import Link from "next/link";
 import { hi, hiUi } from "@/lib/strings/hi";
 import type { RuleInfo } from "@/lib/sources";
@@ -30,7 +29,7 @@ export default function Warning({
   level?: "red" | "amber"; // amber: "call the hospital today" (UKONS review within 24 hours)
   headlines: Line[];
   items: Line[];
-  rules: RuleInfo[]; // why each warning was shown, with its sources
+  rules?: RuleInfo[]; // kept for callers; the sources are on /sources, not on this screen
   transcript: string;
   telHref: string;
   hospitalName: string;
@@ -41,7 +40,6 @@ export default function Warning({
   onReplay: () => void; // 🔊 hear the warning again
   hintActive?: boolean; // "दोबारा सुनने के लिए ये बटन दबाएं" is being spoken: the button pulses
 }) {
-  const [showWhy, setShowWhy] = useState(false);
   const amber = level === "amber";
   // Same layout, two colours: red = urgent, amber (yellow) = call today. High contrast in both.
   const t = amber
@@ -127,44 +125,6 @@ export default function Warning({
           </p>
         </section>
 
-        {/* Why this warning? The fixed rule and where it comes from (for her family, the doctor, judges). */}
-        <section className={`rounded-2xl border-2 ${t.border} p-3`}>
-          <button
-            type="button"
-            onClick={() => setShowWhy((v) => !v)}
-            aria-expanded={showWhy}
-            className="flex min-h-12 w-full items-center gap-2 text-left text-xl font-semibold"
-          >
-            <span aria-hidden="true">ⓘ</span>
-            <HindiLine hi={hiUi.whyWarning} en={ui.whyWarning} hints={hints} hintClassName={t.hint} />
-          </button>
-          {showWhy ? (
-            <div lang="en" className="mt-2 flex flex-col gap-3 text-base">
-              {rules.map((r) => (
-                <div key={r.rule}>
-                  <p className="font-bold">{r.rule}</p>
-                  <p>{r.why}</p>
-                  <ul className={`mt-1 list-disc pl-5 text-sm ${t.soft}`}>
-                    {r.sources.map((s) => (
-                      <li key={s.url}>
-                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
-                          {s.name}
-                        </a>
-                        {s.quote ? <span> — “{s.quote}”</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              <p className={`text-sm ${t.soft}`}>
-                Fixed rules in the app&apos;s code, never decided by AI. Prototype — pending review by an oncologist.{" "}
-                <Link href="/sources" className="underline">
-                  All sources
-                </Link>
-              </p>
-            </div>
-          ) : null}
-        </section>
 
         <button
           type="button"
@@ -173,6 +133,10 @@ export default function Warning({
         >
           <HindiLine hi={`← ${hiUi.back}`} en={ui.back} hints={hints} hintClassName={t.hint} />
         </button>
+        {/* Sources live on their own page (and in the report / README), not on her warning screen. */}
+        <Link href="/sources" className={`-mt-3 text-center text-sm underline underline-offset-4 opacity-70 ${t.soft}`}>
+          Sources
+        </Link>
       </div>
     </main>
   );
