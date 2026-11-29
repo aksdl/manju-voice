@@ -452,12 +452,14 @@ async function sarvamTranscript(
   audio: Blob,
   mode: SttMode,
   detectOnly = false,
+  forceLanguage = false,
 ): Promise<{ text: string; languageCode: string | null } | null> {
   const form = new FormData();
   form.append("file", audio, "checkin.webm");
   form.append("mode", mode);
   // The language she chose wins when Sarvam is unsure — except when we are asking "which language is this?".
   if (!detectOnly) form.append("expected", getReplyLang());
+  if (forceLanguage) form.append("force", "1"); // write it in her chosen language, no detection
   try {
     const res = await fetch("/api/stt", { method: "POST", body: form, signal: AbortSignal.timeout(12_000) });
     if (!res.ok) return null;
@@ -481,7 +483,7 @@ export type SttMode = "transcribe" | "translate";
  */
 export function startListening(
   handlers: ListenHandlers,
-  options: { sarvam?: boolean; sttMode?: SttMode; detectLanguage?: boolean } = {},
+  options: { sarvam?: boolean; sttMode?: SttMode; detectLanguage?: boolean; forceLanguage?: boolean } = {},
 ): Listener | null {
   const Ctor = getRecognitionCtor();
   if (!Ctor) return null;
@@ -564,7 +566,7 @@ export function startListening(
     handlers.onTranscribing?.();
     void (async () => {
       const audio = await recorder.done();
-      const sarvam = audio ? await sarvamTranscript(audio, options.sttMode ?? "transcribe", options.detectLanguage) : null;
+      const sarvam = audio ? await sarvamTranscript(audio, options.sttMode ?? "transcribe", options.detectLanguage, options.forceLanguage) : null;
       // Sarvam's words when it heard something; otherwise Chrome's (also when Sarvam failed).
       if (sarvam && sarvam.text) finishWith(sarvam.text, sarvam.languageCode);
       else finishWith(chromeText, null);

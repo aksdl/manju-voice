@@ -255,7 +255,11 @@ export default function Setup({
         },
       },
       // Her answers in her language; a yes/no in another language comes back in English.
-      { sarvam: canDetectRef.current, sttMode: q === "confirm" && getReplyLang() !== HINDI ? "translate" : "transcribe" },
+      {
+        sarvam: canDetectRef.current,
+        sttMode: q === "confirm" && getReplyLang() !== HINDI ? "translate" : "transcribe",
+        forceLanguage: q !== "confirm", // answers written in her chosen language ("आकाश", never "Akash")
+      },
     );
     if (l) {
       listener.current = l;

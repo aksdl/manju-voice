@@ -27,12 +27,16 @@ export async function POST(req: Request) {
   let file: FormDataEntryValue | null;
   let mode: "transcribe" | "translate" = "transcribe";
   let expected: string | null = null;
+  // force: write it in the chosen language, no auto-detection (setup answers: a name alone, "आकाश",
+  // carries no language clue and was detected as English → "Akash").
+  let force = false;
   try {
     const form = await req.formData();
     file = form.get("file");
     if (form.get("mode") === "translate") mode = "translate";
     const e = form.get("expected");
     if (typeof e === "string" && STT_LANGS.has(e)) expected = e;
+    force = form.get("force") === "1";
   } catch {
     return Response.json({ error: "Body must be multipart form data with a file" }, { status: 400 });
   }
@@ -71,6 +75,7 @@ export async function POST(req: Request) {
   };
 
   try {
+    if (force && expected) return Response.json(await transcribe(expected));
     let result = await transcribe("unknown"); // auto-detect: she may speak any language
     const unsure = result.probability === null || result.probability < SURE_ENOUGH;
     if (expected && result.languageCode !== expected && unsure) {
