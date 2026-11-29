@@ -146,6 +146,7 @@ export default function Setup({
   const termOf = (x: Draft) => (x.term === OTHER ? x.otherTerm.trim() : x.term);
 
   const stopVoice = () => {
+    menuOpen.current = false;
     currentQ.current = null;
     listener.current?.cancel();
     listener.current = null;
@@ -156,12 +157,23 @@ export default function Setup({
   // ---------- Voice: welcome and language ----------
 
   /** Speak menu lines one by one, lighting up each number. "more" adds the line for 7. */
+  // Like a phone menu: if she has not chosen when it ends, it plays once more (after a short pause).
+  const menuOpen = useRef(false); // the menu is on screen and nothing chosen yet
+  const repeatsLeft = useRef(0);
   const playMenu = (items: MenuItem[], withMore: boolean) => {
+    menuOpen.current = true;
     const spoken = menuItems(items);
     const all = withMore ? [...spoken, { n: MORE_NUMBER, lang: HINDI as ReplyLang, text: MORE_LINE_HI }] : spoken;
     speakEach(
       all.map(({ text, lang }) => ({ text, lang })),
-      () => setSaying(null),
+      () => {
+        setSaying(null);
+        if (repeatsLeft.current <= 0) return;
+        repeatsLeft.current -= 1;
+        setTimeout(() => {
+          if (menuOpen.current) playMenu(items, withMore);
+        }, 2000);
+      },
       (i) => setSaying(all[i]?.n ?? null),
     );
   };
@@ -169,12 +181,14 @@ export default function Setup({
   /** The first tap: the spoken menu starts. */
   const start = () => {
     setStarted(true);
+    repeatsLeft.current = 1;
     playMenu(MAIN_MENU, canDetectRef.current);
   };
 
   const more = () => {
     stopVoice();
     setShowMore(true);
+    repeatsLeft.current = 1;
     playMenu(MORE_MENU, false);
   };
 
@@ -360,6 +374,9 @@ export default function Setup({
         <span className="flex items-center gap-3 text-5xl" aria-hidden="true">
           🔊 <span className="text-3xl text-gray-400">→</span> 🗣️
         </span>
+        <span className="text-center text-lg font-semibold text-gray-600">
+          <span lang="en">Tap to start</span> · <span lang="hi">शुरू करने के लिए दबाइए</span>
+        </span>
       </button>
     );
   }
@@ -402,6 +419,7 @@ export default function Setup({
             onClick={() => {
               stopVoice();
               setShowMore(false);
+              repeatsLeft.current = 0;
               playMenu(MAIN_MENU, canDetectRef.current);
             }}
             className="press ml-auto flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl shadow-sm ring-1 ring-black/10"
