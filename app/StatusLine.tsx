@@ -18,10 +18,16 @@ export default function StatusLine() {
 
   if (!health) return null;
 
+  const pill = (on: boolean, label: string, state: string) => (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 ring-1 ring-black/5">
+      <span className={`h-2 w-2 rounded-full ${on ? "bg-emerald-500" : "bg-gray-300"}`} aria-hidden="true" />
+      {label}: {state}
+    </span>
+  );
   return (
-    <p className="text-sm text-gray-500">
-      AI parsing: {health.llm ? `on (${PROVIDER_NAMES[health.llmProvider ?? ""] ?? "LLM"})` : "key not set"} · Sarvam
-      voice: {health.sarvam ? "on (speak any Indian language)" : "key not set"}
+    <p lang="en" className="flex flex-wrap justify-center gap-2 text-xs text-gray-500">
+      {pill(health.llm, "AI parsing", health.llm ? `on (${PROVIDER_NAMES[health.llmProvider ?? ""] ?? "LLM"})` : "key not set")}
+      {pill(health.sarvam, "Sarvam voice", health.sarvam ? "on, any Indian language" : "key not set")}
     </p>
   );
 }

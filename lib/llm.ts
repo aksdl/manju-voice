@@ -7,7 +7,7 @@
 import OpenAI, { AzureOpenAI } from "openai";
 import { z } from "zod";
 import type { ParsedEntry, SymptomName } from "./parser/types";
-import { normalize, parseSince, sinceHours } from "./parser/keywords";
+import { normalize, parseKeywords, parseSince, sinceHours } from "./parser/keywords";
 import { RED_FLAGS } from "./rules";
 
 // The browser waits at most 8 s for /api/parse. Give up on the LLM a little earlier,
@@ -182,11 +182,23 @@ function ground(llm: z.infer<typeof LlmEntry>, said: string, keyword: ParsedEntr
       return p !== "" && c !== "" && !c.includes(p) && !p.includes(c);
     });
   }
+  // "Poor eating" only when she spoke about food: "जी मचला रहा था" (nausea) is not "खाना नहीं खाया".
+  // Checked for Hindi / English words only; other languages are trusted as the LLM wrote them.
+  const FOOD_WORDS = ["खा", "भूख", "भोजन", "जेव", "kha", "bhook", "bhuk", "eat", "food", "appetite", "meal"].map(normalize);
+  const checkable = (w: string) => /^[ऀ-ॿ\sA-Za-z0-9,.'’?!।-]*$/.test(w); // Devanagari or English
+  symptoms = symptoms.filter((s) => {
+    if (s.name !== "eating" || keyword.symptoms.some((k) => k.name === "eating")) return true;
+    const w = normalize(s.words);
+    return w === "" ? !checkable(said) || FOOD_WORDS.some((f) => saidNorm.includes(f)) : !checkable(w) || FOOD_WORDS.some((f) => w.includes(f));
+  });
   let temperatureF = llm.temperatureF !== null && llm.temperatureF >= 90 && llm.temperatureF <= 110 ? llm.temperatureF : null;
   const keywordReason = keyword.medicines.find((m) => !m.taken)?.reason ?? null;
+  // Her reason must be a reason: "अम्मा ने सुबह की गोली नहीं ली" is the missed dose itself, not why
+  // (the LLM sometimes copies that part). Then the keyword parser's reason (the words after it) is used.
+  const isDoseStatement = (r: string) => parseKeywords(r).medicines.some((d) => !d.taken);
   const medicines = llm.medicines
     .filter((m) => !m.taken)
-    .map((m) => ({ taken: false, reason: inSaid(m.reason) ? m.reason : keywordReason }));
+    .map((m) => ({ taken: false, reason: inSaid(m.reason) && !isDoseStatement(m.reason!) ? m.reason : keywordReason }));
   let diarrhoeaSince = inSaid(llm.diarrhoeaSince) ? llm.diarrhoeaSince : parseSince(said);
   // The Hindi version only counts when it belongs to her own (grounded) words.
   let diarrhoeaSinceHi = inSaid(llm.diarrhoeaSince) ? llm.diarrhoeaSinceHindi : null;

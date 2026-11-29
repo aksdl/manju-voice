@@ -82,63 +82,91 @@ export default function ReportPage() {
   const gridRows = report.rows.slice(-GRID_DAYS);
 
   return (
-    <main lang="en" className="mx-auto max-w-3xl p-6 text-base [print-color-adjust:exact] print:max-w-none print:p-0">
-      {/* For her: the report read aloud in her language before the visit (the page itself is English). */}
-      {briefingLines(report).length > 0 ? (
-        <section className="mb-4 print:hidden">
+    <div className="min-h-screen bg-gradient-to-b from-slate-100 to-paper pb-10 print:min-h-0 print:bg-white print:bg-none print:pb-0">
+      {/* Screen only: back, listen (for her), and share / print / copy (for the family). */}
+      <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-4 print:hidden">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="press flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 text-lg font-bold shadow-sm ring-1 ring-black/10"
+          >
+            <span aria-hidden="true">←</span>
+            <span lang="hi">{hiUi.back}</span>
+          </Link>
+          <p className="ml-auto flex min-w-0 items-center gap-2 text-base font-bold text-brand">
+            <span aria-hidden="true">📋</span>
+            <span lang="hi" className="truncate">
+              {hiUi.reportButton}
+            </span>
+          </p>
+        </div>
+
+        {/* For her: the report read aloud in her language before the visit (the page itself is English). */}
+        {briefingLines(report).length > 0 ? (
+          <section>
+            <button
+              type="button"
+              onClick={() => {
+                setBriefing(true);
+                speak(briefingLines(report));
+              }}
+              className="press flex min-h-20 w-full items-center justify-center gap-3 rounded-3xl bg-gradient-to-br from-blue-700 to-blue-950 px-6 text-[23px] font-bold text-white shadow-[0_16px_32px_-16px_rgba(30,58,138,0.9)]"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15" aria-hidden="true">
+                🔊
+              </span>
+              <HindiLine hi={hiStr.listenReport} en={enHints.listenReport} hints={false} />
+            </button>
+            {briefing ? (
+              <div className="rise mt-3 flex flex-col gap-1.5 rounded-3xl bg-white p-4 text-[20px] shadow-sm ring-1 ring-blue-900/15">
+                {briefingLines(report).map((l) => (
+                  <HindiLine key={l.hi} hi={l.hi} en={l.en} hints={false} />
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        <div className="grid grid-cols-3 gap-2" lang="en">
           <button
             type="button"
-            onClick={() => {
-              setBriefing(true);
-              speak(briefingLines(report));
-            }}
-            className="flex min-h-20 w-full items-center justify-center gap-3 rounded-2xl bg-purple-800 px-6 text-[24px] font-bold text-white"
+            onClick={share}
+            className="press flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl bg-green-700 px-2 text-center text-sm font-bold leading-tight text-white"
           >
-            <span aria-hidden="true">🔊</span>
-            <HindiLine hi={hiStr.listenReport} en={enHints.listenReport} hints={false} />
+            <WhatsAppIcon /> {ui.shareWhatsApp}
           </button>
-          {briefing ? (
-            <div className="mt-3 flex flex-col gap-1 rounded-2xl border-2 border-purple-800 p-4 text-[20px]">
-              {briefingLines(report).map((l) => (
-                <HindiLine key={l.hi} hi={l.hi} en={l.en} hints={false} />
-              ))}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      <div className="mb-6 flex flex-wrap gap-3 print:hidden">
-        <button
-          type="button"
-          onClick={share}
-          className="flex min-h-16 items-center gap-2 rounded-xl bg-green-700 px-6 text-xl font-bold text-white"
-        >
-          <WhatsAppIcon /> {ui.shareWhatsApp}
-        </button>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="min-h-16 rounded-xl bg-blue-800 px-6 text-xl font-bold text-white"
-        >
-          {ui.printButton}
-        </button>
-        <Link
-          href="/"
-          className="flex min-h-16 items-center rounded-xl border-2 border-gray-400 px-6 text-xl font-semibold"
-        >
-          <span lang="hi">{hiUi.back}</span>
-          <span className="ml-2 text-base font-normal text-gray-600">({ui.back})</span>
-        </Link>
-        <button type="button" onClick={copy} className="min-h-16 rounded-xl border-2 border-gray-400 px-4 text-lg">
-          {ui.copyText}
-        </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="press flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl bg-white px-2 text-center text-sm font-bold leading-tight text-ink ring-1 ring-black/10"
+          >
+            <span className="text-2xl" aria-hidden="true">
+              🖨️
+            </span>
+            {ui.printButton}
+          </button>
+          <button
+            type="button"
+            onClick={copy}
+            className="press flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl bg-white px-2 text-center text-sm font-bold leading-tight text-ink ring-1 ring-black/10"
+          >
+            <span className="text-2xl" aria-hidden="true">
+              📄
+            </span>
+            {ui.copyText}
+          </button>
+        </div>
         {shareNote ? (
-          <p className="w-full text-base text-gray-700" role="status">
+          <p className="text-center text-base text-gray-700" role="status">
             {shareNote}
           </p>
         ) : null}
       </div>
 
+    <main
+      lang="en"
+      className="mx-auto mt-4 max-w-3xl rounded-3xl bg-white p-5 text-base shadow-[0_24px_60px_-30px_rgba(15,23,42,0.45)] ring-1 ring-black/5 [print-color-adjust:exact] sm:p-8 print:mt-0 print:max-w-none print:rounded-none print:p-0 print:shadow-none print:ring-0"
+    >
       {report.isDemo ? (
         <p className="mb-3 border-2 border-black py-1 text-center text-xl font-bold tracking-widest">DEMO DATA</p>
       ) : null}
@@ -178,9 +206,21 @@ export default function ReportPage() {
             <section className="mb-3 border-2 border-black p-2">
               <h2 className="font-bold">Summary (days with the symptom, out of days with a check-in)</h2>
               <ul className="mt-1 grid grid-cols-1 gap-x-6 sm:grid-cols-2 print:grid-cols-2">
-                {report.summary.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
+                {report.summary.map((line) => {
+                  const i = line.indexOf(":");
+                  return (
+                    <li key={line}>
+                      {i > 0 ? (
+                        <>
+                          <b>{line.slice(0, i)}</b>
+                          {line.slice(i)}
+                        </>
+                      ) : (
+                        line
+                      )}
+                    </li>
+                  );
+                })}
                 <li>
                   Warnings shown: {report.warnings.filter((w) => w.level === "red").length} red (urgent),{" "}
                   {report.warnings.filter((w) => w.level === "amber").length} amber (call today)
@@ -223,6 +263,7 @@ export default function ReportPage() {
             {report.warnings.length === 0 ? (
               <p>None.</p>
             ) : (
+              <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="bg-gray-100 print:bg-white">
@@ -245,6 +286,7 @@ export default function ReportPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </section>
 
@@ -278,6 +320,7 @@ export default function ReportPage() {
         </p>
       </footer>
     </main>
+    </div>
   );
 }
 

@@ -44,6 +44,19 @@ a {
 .mic-idle {
   animation: breathe 3.2s ease-in-out infinite;
 }
+/* The white mic on the blue Home panel breathes in white. */
+@keyframes breatheLight {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45), 0 18px 40px -12px rgba(2, 6, 23, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 22px rgba(255, 255, 255, 0), 0 18px 40px -12px rgba(2, 6, 23, 0.6);
+  }
+}
+.mic-idle-light {
+  animation: breatheLight 3.2s ease-in-out infinite;
+}
 
 /* Listening: rings flowing out of the mic. */
 @keyframes ring {
@@ -143,11 +156,11 @@ a {
 @keyframes guidePulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.75);
+    box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.9);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 16px rgba(37, 99, 235, 0);
+    box-shadow: 0 0 0 16px rgba(96, 165, 250, 0);
     transform: scale(1.04);
   }
 }
@@ -164,6 +177,72 @@ a {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ---------- Laptop "stage" (app/Stage.tsx): the app in a phone frame + a short pitch panel ---------- */
+/* On phones (and in print) the wrapper vanishes: display: contents. */
+.stage,
+.stage-phone,
+.stage-frame,
+.stage-scroll {
+  display: contents;
+}
+.stage-aside {
+  display: none;
+}
+@media screen and (min-width: 1024px) {
+  body:has(.stage) {
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #dbe6ff 0%, transparent 60%),
+      radial-gradient(900px 600px at 110% 110%, #fde7d3 0%, transparent 55%),
+      var(--color-paper);
+  }
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 56px;
+    max-width: 1180px;
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: 24px 40px;
+  }
+  .stage-aside {
+    display: block;
+    max-width: 560px;
+  }
+  .stage-phone {
+    display: block;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+  /* The phone. transform makes it the frame for the app's fixed parts (Call bar, start screen). */
+  .stage-frame {
+    display: block;
+    position: relative;
+    width: 412px;
+    height: min(880px, calc(100vh - 48px));
+    border-radius: 48px;
+    border: 12px solid #111827;
+    background: var(--color-paper);
+    overflow: hidden;
+    transform: translateZ(0);
+    box-shadow: 0 40px 80px -30px rgba(30, 58, 138, 0.55), 0 0 0 2px #374151;
+  }
+  .stage-scroll {
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .stage-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  /* Screens sized to the phone, not the laptop window. */
+  .stage-scroll .min-h-screen {
+    min-height: 100%;
   }
 }
 

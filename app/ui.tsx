@@ -16,9 +16,9 @@ export function AppHeader({ right }: { right?: ReactNode }) {
   return (
     <header className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icon.svg" alt="" width={44} height={44} className="rounded-xl shadow-sm" />
-      <span className="text-[26px] font-extrabold tracking-wide text-brand">MANJU</span>
-      <div className="ml-auto flex items-center gap-2">{right}</div>
+      <img src="/icon.svg" alt="" width={40} height={40} className="shrink-0 rounded-xl shadow-sm" />
+      <span className="text-[22px] font-extrabold tracking-wide text-brand">MANJU</span>
+      <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>
     </header>
   );
 }
@@ -41,6 +41,7 @@ export function MicButton({
   onClick,
   label,
   highlight = false,
+  tone = "brand",
 }: {
   listening: boolean;
   disabled?: boolean;
@@ -48,6 +49,7 @@ export function MicButton({
   onClick: () => void;
   label: string;
   highlight?: boolean; // the spoken guide is talking about it
+  tone?: "brand" | "light"; // light: a white mic on the blue Home panel
 }) {
   const box = size === "lg" ? "h-44 w-44" : size === "md" ? "h-28 w-28" : "h-20 w-20 shrink-0";
   return (
@@ -65,10 +67,12 @@ export function MicButton({
         disabled={disabled}
         aria-pressed={listening}
         aria-label={label}
-        className={`press relative flex ${box} items-center justify-center rounded-full text-white disabled:bg-gray-400 disabled:shadow-none ${
+        className={`press relative flex ${box} items-center justify-center rounded-full disabled:bg-gray-400 disabled:text-white disabled:shadow-none ${
           listening
-            ? "bg-gradient-to-br from-red-500 to-red-700 shadow-[0_18px_40px_-12px_rgba(185,28,28,0.7)]"
-            : `bg-gradient-to-br from-blue-600 to-blue-900 ${disabled ? "" : "mic-idle"}`
+            ? "bg-gradient-to-br from-red-500 to-red-700 text-white shadow-[0_18px_40px_-12px_rgba(185,28,28,0.7)]"
+            : tone === "light"
+              ? `bg-white text-blue-800 ${disabled ? "" : "mic-idle-light"}`
+              : `bg-gradient-to-br from-blue-600 to-blue-900 text-white ${disabled ? "" : "mic-idle"}`
         }`}
       >
         <MicIcon size={size === "lg" ? 76 : size === "md" ? 50 : 36} />
@@ -140,9 +144,12 @@ export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: 
     dayNum = new Intl.DateTimeFormat("en-IN", { day: "numeric" });
   }
   return (
-    <Link href={href} className="press block rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5" aria-label={title.en}>
-      <p lang={lang.split("-")[0]} className="mb-2 text-sm font-semibold text-gray-600">
-        {title.hi}
+    <Link href={href} className="press block rounded-3xl bg-white p-4 shadow-[0_8px_24px_-16px_rgba(30,58,138,0.45)] ring-1 ring-black/5" aria-label={title.en}>
+      <p className="mb-3 flex items-center justify-between text-sm font-semibold text-gray-600">
+        <span lang={lang.split("-")[0]}>{title.hi}</span>
+        <span className="text-lg text-gray-300" aria-hidden="true">
+          →
+        </span>
       </p>
       <div className="grid grid-cols-7 gap-1">
         {days.map((d) => (
@@ -186,13 +193,18 @@ export function Tile({
   const color = { blue: "text-blue-900 bg-blue-50", green: "text-emerald-900 bg-emerald-50", gray: "text-gray-800 bg-gray-100" }[tone];
   const body = (
     <>
-      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl ${color}`} aria-hidden="true">
-        {icon}
+      <span className="flex w-full items-start justify-between">
+        <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl ${color}`} aria-hidden="true">
+          {icon}
+        </span>
+        <span className="text-xl text-gray-300" aria-hidden="true">
+          →
+        </span>
       </span>
-      <HindiLine className="text-[19px] font-semibold leading-tight" hi={line.hi} en={line.en} hints={hints} />
+      <HindiLine className="text-[19px] font-bold leading-tight" hi={line.hi} en={line.en} hints={hints} />
     </>
   );
-  const cls = `press flex min-h-24 flex-col items-start gap-2 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-black/5 ${
+  const cls = `press flex min-h-28 flex-col items-start justify-between gap-3 rounded-3xl bg-white p-4 text-left shadow-[0_8px_24px_-16px_rgba(30,58,138,0.45)] ring-1 ring-black/5 ${
     highlight ? "guide-pulse ring-4 ring-blue-500" : ""
   }`;
   return href ? (

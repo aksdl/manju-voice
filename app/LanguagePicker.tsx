@@ -27,7 +27,7 @@ export default function LanguagePicker({
         <span aria-hidden="true">🌐 </span>
         <span lang="en">Language</span>
       </legend>
-      <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-2 grid grid-cols-2 gap-3">
         {langs.map((l) => (
           <button
             key={l}

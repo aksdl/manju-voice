@@ -22,6 +22,7 @@ import {
   isGuideDone,
   isThermometerTipDone,
   markGuideDone,
+  dayKey,
   logCallTap,
   logWarning,
   markPatientDied,
@@ -57,6 +58,7 @@ import {
   parseText,
   questionLine,
   cleanQuestion,
+  ICONS,
   readbackChips,
   readbackLine,
   readbackPieces,
@@ -98,6 +100,22 @@ type Asking = { q: Question; line: Line };
 type Tone = "ok" | "info" | "warn";
 type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string; level: Level; escalated: boolean };
 
+/** A line with a slot, split around it: "मैं डॉक्टर के लिए यह सवाल लिखूँगी: {q} सही है?" → start / end. */
+function splitTemplate(hiLine: string, enLine: string, slot: string) {
+  const [hs, he = ""] = hiLine.split(slot);
+  const [es, ee = ""] = enLine.split(slot);
+  return { start: { hi: hs.trim(), en: es.trim() }, end: { hi: he.replace(/^[।.]\s*/, "").trim(), en: ee.replace(/^[।.]\s*/, "").trim() } };
+}
+
+/** "रविवार, 29 नवंबर" — today in her language's own date format. */
+function todayLabel(lang: string): string {
+  try {
+    return new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  }
+}
+
 const listenForQuestion = (q: Question): ListenFor =>
   q === "tempConfirm" ? "tempAnswer" : q === "diarrhoeaSince" ? "since" : "number";
 
@@ -134,7 +152,21 @@ export default function Home({
   const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
   const [carer, setCarer] = useState<"ask" | "ok" | "hard" | null>(null); // weekly "how are you?"
   const [week, setWeek] = useState<WeekDay[]>([]); // last 7 days for the dots
-  const refreshWeek = () => setWeek(lastDays(loadCheckIns(), loadWarnings()));
+  const [todayChips, setTodayChips] = useState<{ icon: string; hi: string; en: string }[]>([]); // what she told today
+  const refreshWeek = () => {
+    const all = loadCheckIns();
+    setWeek(lastDays(all, loadWarnings()));
+    const today = dayKey(new Date());
+    const seen = new Set<string>();
+    setTodayChips(
+      all
+        .filter((c) => dayKey(new Date(c.at)) === today)
+        .flatMap((c) => readbackChips(c.entry))
+        .filter((c) => (seen.has(c.hi) ? false : (seen.add(c.hi), true)))
+        .filter((c, _i, list) => c.icon !== ICONS.noProblem || list.every((x) => x.icon === ICONS.noProblem))
+        .slice(-6),
+    );
+  };
   const [question, setQuestionState] = useState<string | null>(null); // her question, waiting for हाँ / नहीं
   const questionRef = useRef<string | null>(null);
   const setQuestion = (q: string | null) => {
@@ -736,7 +768,7 @@ export default function Home({
                 runGuide();
               }}
               aria-label="Explain this screen / यह स्क्रीन समझाइए"
-              className={`press flex min-h-12 items-center gap-1 rounded-full bg-white px-4 text-lg font-bold text-brand shadow-sm ring-1 ring-black/10 ${
+              className={`press flex min-h-12 items-center gap-1 rounded-full bg-white px-3 text-lg font-bold text-brand shadow-sm ring-1 ring-black/10 ${
                 guide === "again" ? "guide-pulse ring-4 ring-blue-500" : ""
               }`}
             >
@@ -748,10 +780,12 @@ export default function Home({
               onClick={() => setPickingLang((v) => !v)}
               aria-expanded={pickingLang}
               aria-label={`Language: ${LANG_NAMES[replyLang]}`}
-              className="press flex min-h-12 items-center gap-1 rounded-full bg-white px-4 text-lg font-semibold text-gray-800 shadow-sm ring-1 ring-black/10"
+              className="press flex min-h-12 max-w-[9.5rem] items-center gap-1 rounded-full bg-white px-3 text-lg font-semibold text-gray-800 shadow-sm ring-1 ring-black/10"
             >
               <span aria-hidden="true">🌐</span>
-              <span lang={replyLang.split("-")[0]}>{LANG_NAMES[replyLang]}</span>
+              <span lang={replyLang.split("-")[0]} className="truncate">
+                {LANG_NAMES[replyLang]}
+              </span>
             </button>
             {/* No EN toggle: English is a language choice (🌐); in demo mode the English hints are on for judges. */}
           </>
@@ -773,25 +807,39 @@ export default function Home({
 
       {phase === "home" ? (
         <>
-          <section className="rise rounded-3xl bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm ring-1 ring-blue-900/10">
-            <HindiLine className="text-[26px] font-bold leading-snug" hi={dailyQuestion} en={fill(enHints.dailyQuestion, varsEn)} hints={hints} />
+          {messageBox}
+          {/* The one thing to do here: a calm blue panel with today's question and the mic. */}
+          <section className="rise relative overflow-hidden rounded-[32px] bg-gradient-to-b from-blue-700 via-blue-800 to-blue-950 p-5 pb-6 text-white shadow-[0_24px_48px_-24px_rgba(30,58,138,0.9)]">
+            <span className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-white/10" aria-hidden="true" />
+            <span className="pointer-events-none absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-white/5" aria-hidden="true" />
+            <p className="relative text-sm font-semibold text-blue-200" lang={replyLang.split("-")[0]}>
+              {todayLabel(replyLang)}
+            </p>
+            <HindiLine
+              className="relative mt-1 text-[26px] font-bold leading-snug"
+              hi={dailyQuestion}
+              en={fill(enHints.dailyQuestion, varsEn)}
+              hints={hints}
+              hintClassName="text-blue-200"
+            />
             {todayDone ? (
-              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-base font-semibold text-emerald-900">
-                <span aria-hidden="true">✓</span>
-                <HindiLine hi={hiUi.todayDone} en={ui.todayDone} hints={false} />
-              </p>
+              <div className="relative mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-base font-semibold text-emerald-100 ring-1 ring-emerald-300/40">
+                  <span aria-hidden="true">✓</span>
+                  <HindiLine hi={hiUi.todayDone} en={ui.todayDone} hints={false} />
+                </span>
+                {todayChips.map((c) => (
+                  <span key={c.hi} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-base" title={c.en}>
+                    <span aria-hidden="true">{c.icon}</span>
+                    <HindiLine hi={c.hi} en={c.en} hints={false} />
+                  </span>
+                ))}
+              </div>
             ) : null}
-          </section>
 
-          {showTip ? (
-            <div className="rise flex items-start gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-600/30">
-              <span className="text-3xl" aria-hidden="true">🌡️</span>
-              <HindiLine className="text-[20px] font-semibold" hi={hi.thermometerTip} en={enHints.thermometerTip} hints={hints} />
-            </div>
-          ) : null}
-
-          <section className="flex flex-col items-center gap-4 py-3">
+            <div className="relative flex flex-col items-center gap-4 pt-7">
             <MicButton
+              tone="light"
               listening={listening === "checkin"}
               highlight={guide === "mic"}
               disabled={!canListen}
@@ -799,14 +847,15 @@ export default function Home({
               label={listening === "checkin" ? enHints.listening : enHints.pressAndSpeak}
             />
             <HindiLine
-              className={`text-center text-[24px] font-semibold ${listening === "checkin" ? "text-red-800" : ""}`}
+              className={`text-center text-[24px] font-bold ${listening === "checkin" ? "text-red-200" : ""}`}
               hi={listening === "checkin" ? hi.listening : hi.pressAndSpeak}
               en={listening === "checkin" ? enHints.listening : enHints.pressAndSpeak}
               hints={hints}
+              hintClassName="text-blue-200"
             />
             {!canListen ? (
               <HindiLine
-                className="w-full rounded-2xl bg-amber-50 p-4 text-center text-[21px] font-semibold ring-1 ring-amber-600/40"
+                className="w-full rounded-2xl bg-amber-50 p-4 text-center text-[21px] font-semibold text-ink ring-1 ring-amber-600/40"
                 hi={hiUi.noSpeechSupport}
                 en={ui.noSpeechSupport}
                 hints={hints}
@@ -815,7 +864,7 @@ export default function Home({
             {canListen && micBlocked ? (
               <div role="alert" className="w-full">
                 <HindiLine
-                  className="rounded-2xl bg-amber-50 p-4 text-[21px] font-semibold leading-snug ring-1 ring-amber-600/40"
+                  className="rounded-2xl bg-amber-50 p-4 text-[21px] font-semibold leading-snug text-ink ring-1 ring-amber-600/40"
                   hi={hiUi.micDenied}
                   en={ui.micDenied}
                   hints={hints}
@@ -842,26 +891,35 @@ export default function Home({
                   rows={2}
                   autoFocus
                   placeholder={hiUi.typePlaceholder}
-                  className="w-full rounded-2xl border-2 border-gray-300 bg-white px-4 py-3 text-[20px] shadow-sm focus:border-blue-700 focus:outline-none"
+                  className="w-full rounded-2xl border-2 border-white/40 bg-white px-4 py-3 text-[20px] text-ink shadow-sm focus:border-blue-300 focus:outline-none"
                 />
-                <button type="submit" className="press min-h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-900 text-[22px] font-bold text-white">
-                  <HindiLine hi={hiUi.send} en={ui.send} hints={hints} hintClassName="text-blue-100" />
+                <button type="submit" className="press min-h-14 rounded-2xl bg-white text-[22px] font-bold text-blue-900 shadow-md">
+                  <HindiLine hi={hiUi.send} en={ui.send} hints={hints} />
                 </button>
               </form>
             ) : (
               <button
                 type="button"
                 onClick={() => setTyping(true)}
-                className="press flex min-h-12 items-center gap-2 rounded-full bg-white px-5 text-lg font-semibold text-gray-700 shadow-sm ring-1 ring-black/10"
+                className="press flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-lg font-semibold text-white ring-1 ring-white/30"
               >
                 <span aria-hidden="true">⌨️</span>
-                <HindiLine hi={hiUi.typeInstead} en={ui.typeInstead} hints={hints} />
+                <HindiLine hi={hiUi.typeInstead} en={ui.typeInstead} hints={hints} hintClassName="text-blue-200" />
               </button>
             )}
+            </div>
           </section>
 
+          {showTip ? (
+            <div className="rise flex items-center gap-3 rounded-3xl bg-amber-50 p-4 ring-1 ring-amber-600/30">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-2xl" aria-hidden="true">
+                🌡️
+              </span>
+              <HindiLine className="text-[19px] font-semibold leading-snug" hi={hi.thermometerTip} en={enHints.thermometerTip} hints={hints} />
+            </div>
+          ) : null}
+
           {liveTranscript}
-          {messageBox}
 
           {showTapButtons ? <TapButtons hints={hints} onTap={tapSymptom} /> : null}
         </>
@@ -906,6 +964,8 @@ export default function Home({
         <>
           <Readback
             line={questionReadbackLine(question)}
+            label={splitTemplate(hi.questionReadback, enHints.questionReadback, "{q}").start}
+            ask={splitTemplate(hi.questionReadback, enHints.questionReadback, "{q}").end}
             chips={[{ icon: "❓", hi: question, en: question }]}
             transcript={null}
             askedWhatIsWrong={false}
@@ -929,6 +989,8 @@ export default function Home({
         <>
           <Readback
             line={readbackLine(draft.entry)}
+            label={readbackPieces(draft.entry)[0]}
+            ask={readbackPieces(draft.entry).slice(-1)[0]}
             chips={readbackChips(draft.entry)}
             transcript={draft.transcript}
             askedWhatIsWrong={askedWhatIsWrong}
@@ -1030,10 +1092,6 @@ export default function Home({
           <div className="grid grid-cols-2 gap-3">
             <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />
             <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} highlight={guide === "money"} />
-            {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
-            {profile.isDemo ? (
-              <Tile onClick={loadDemo} icon="🔄" tone="gray" line={{ hi: hiUi.loadDemoButton, en: ui.loadDemoButton }} hints={hints} />
-            ) : null}
           </div>
         </>
       ) : null}
@@ -1044,10 +1102,26 @@ export default function Home({
         </p>
       ) : null}
 
-      <footer className="mt-auto flex flex-col items-center gap-1 pt-2 text-center">
-        <Link href="/sources" onClick={() => stopSpeaking()} className="text-base text-gray-600 underline underline-offset-4">
-          <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
-        </Link>
+      <footer className="mt-auto flex flex-col items-center gap-3 pt-4 text-center">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Link
+            href="/sources"
+            onClick={() => stopSpeaking()}
+            className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
+          >
+            <span aria-hidden="true">📚</span> <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
+          </Link>
+          {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
+          {phase === "home" && profile.isDemo ? (
+            <button
+              type="button"
+              onClick={loadDemo}
+              className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
+            >
+              <span aria-hidden="true">🔄</span> <span lang="hi">{hiUi.loadDemoButton}</span>
+            </button>
+          ) : null}
+        </div>
         <StatusLine />
       </footer>
 

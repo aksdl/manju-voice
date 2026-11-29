@@ -14,15 +14,16 @@ const a = "underline text-blue-900";
 export default function SourcesPage() {
   const schemes = Object.values(SCHEMES).filter((s) => s.source);
   return (
-    <main lang="en" className="mx-auto max-w-3xl p-6 text-base leading-relaxed">
-      <Link href="/" className="inline-flex min-h-14 items-center rounded-xl border-2 border-gray-400 px-5 text-xl font-semibold">
-        <span lang="hi">← वापस जाइए</span>
-        <span className="ml-2 text-base font-normal text-gray-600">(Back)</span>
+    <main lang="en" className="mx-auto max-w-3xl p-5 text-base leading-relaxed">
+      <Link href="/" className="press inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-lg font-bold shadow-sm ring-1 ring-black/10">
+        <span aria-hidden="true">←</span>
+        <span lang="hi">वापस जाइए</span>
+        <span className="text-base font-normal text-gray-500">(Back)</span>
       </Link>
 
       <h1 className="mt-4 text-3xl font-bold">Sources &amp; safety</h1>
 
-      <section className="mt-3 rounded-xl border-2 border-amber-600 bg-amber-50 p-4">
+      <section className="mt-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-600/40">
         <p>
           <b>MANJU is a prototype, not a medical device.</b> It writes down what the caregiver says, warns about danger
           signs with fixed rules, and makes a one-page report for the doctor. It never diagnoses, never gives treatment
@@ -34,36 +35,39 @@ export default function SourcesPage() {
         </p>
       </section>
 
-      <h2 className={h2}>Warning rules (red screen)</h2>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-2 text-left">Rule</th>
-              <th className="border border-gray-400 p-2 text-left">Why</th>
-              <th className="border border-gray-400 p-2 text-left">Source</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ALL_RULES.map((r) => (
-              <tr key={r.rule}>
-                <td className="border border-gray-400 p-2 font-semibold">{r.rule}</td>
-                <td className="border border-gray-400 p-2">{r.why}</td>
-                <td className="border border-gray-400 p-2">
-                  {r.sources.map((s) => (
-                    <div key={s.url}>
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" className={a}>
-                        {s.name}
-                      </a>
-                      {s.quote ? <span className="text-gray-700"> — “{s.quote}”</span> : null}
-                    </div>
-                  ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <h2 className={h2}>Warning rules</h2>
+      <p className="text-[15px] text-gray-700">
+        <b>Red</b>: call the hospital now. <b>Amber</b>: tell the hospital today. Fixed code in <code>lib/rules.ts</code>.
+      </p>
+      {/* One card per rule (a 3-column table is unreadable on a phone). */}
+      <ul className="mt-3 flex flex-col gap-3">
+        {ALL_RULES.map((r) => {
+          const amber = /\(amber/i.test(r.rule); // "(amber: call today)"; "two ambers → red" is red
+          return (
+            <li key={r.rule} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/10">
+              <p className="flex items-start gap-2 font-bold leading-snug">
+                <span
+                  className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${amber ? "bg-amber-300 text-gray-900" : "bg-red-700 text-white"}`}
+                >
+                  {amber ? "AMBER" : "RED"}
+                </span>
+                <span>{r.rule}</span>
+              </p>
+              <p className="mt-1.5 text-[15px] leading-snug text-gray-700">{r.why}</p>
+              <div className="mt-2 flex flex-col gap-1 border-t border-gray-100 pt-2 text-sm">
+                {r.sources.map((src) => (
+                  <p key={src.url}>
+                    <a href={src.url} target="_blank" rel="noopener noreferrer" className={a}>
+                      {src.name}
+                    </a>
+                    {src.quote ? <span className="text-gray-600"> — “{src.quote}”</span> : null}
+                  </p>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       <p className="mt-2 text-sm text-gray-700">
         The UKONS tool itself is not reproduced (its authors do not allow that); MANJU&apos;s rules are our own, informed
         by its grades. MANJU&apos;s fever threshold follows CDC (100.4°F); UKONS treats 37.5°C (99.5°F) and above as

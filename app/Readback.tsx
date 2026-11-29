@@ -13,6 +13,8 @@ export type Chip = { icon: string; hi: string; en: string };
 
 export default function Readback({
   line,
+  label,
+  ask,
   chips = [],
   transcript,
   askedWhatIsWrong,
@@ -21,6 +23,8 @@ export default function Readback({
   onNo,
 }: {
   line: { hi: string; en: string };
+  label?: { hi: string; en: string }; // "मैंने समझा:" — with ask, shown instead of the whole line
+  ask?: { hi: string; en: string }; // "सही है?"
   chips?: Chip[];
   transcript: string | null;
   askedWhatIsWrong: boolean;
@@ -30,32 +34,51 @@ export default function Readback({
 }) {
   const { t, lang } = useT();
   const english = lang === "en-IN";
+  const split = !!(label && ask && chips.length > 0);
   return (
-    <section className="rise flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
-      {chips.length > 0 ? (
-        <ul className="flex flex-wrap gap-2" aria-label="What I understood">
-          {chips.map((c, i) => (
-            <li
-              key={`${c.hi}-${i}`}
-              className="pop flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-[20px] font-semibold text-blue-950 ring-1 ring-blue-900/15"
-              style={{ animationDelay: `${i * 80}ms` }}
-            >
-              <span className="text-2xl" aria-hidden="true">
-                {c.icon}
-              </span>
-              <span lang={lang.split("-")[0]}>{english && c.en ? c.en : t(c.hi)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <HindiLine className="text-[24px] font-bold leading-snug" hi={line.hi} en={line.en} hints={hints} />
-
+    <section className="rise flex flex-col gap-4 rounded-[28px] bg-white p-5 shadow-[0_16px_40px_-24px_rgba(30,58,138,0.6)] ring-1 ring-black/5">
+      {/* Her own words, as she said them. */}
       {transcript ? (
-        <p lang="hi" className="rounded-2xl bg-gray-50 p-3 text-lg italic text-gray-600">
-          “{transcript}”
-        </p>
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xl" aria-hidden="true">
+            🗣️
+          </span>
+          <p lang="hi" className="rounded-2xl rounded-tl-md bg-gray-100 px-4 py-2.5 text-lg italic leading-snug text-gray-700">
+            “{transcript}”
+          </p>
+        </div>
       ) : null}
+
+      {/* What MANJU understood: one row per item, with a picture (she can see it even if reading is hard). */}
+      {chips.length > 0 ? (
+        <div className="rounded-3xl bg-blue-50/70 p-3 ring-1 ring-blue-900/10">
+          {split && label ? (
+            <HindiLine className="px-1 pb-2 text-base font-bold text-blue-900" hi={label.hi} en={label.en} hints={hints} />
+          ) : null}
+          <ul className="flex flex-col gap-2" aria-label="What I understood">
+            {chips.map((c, i) => (
+              <li
+                key={`${c.hi}-${i}`}
+                className="pop flex items-center gap-3 rounded-2xl bg-white p-2.5 pr-4 shadow-sm ring-1 ring-blue-900/10"
+                style={{ animationDelay: `${i * 90}ms` }}
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-2xl" aria-hidden="true">
+                  {c.icon}
+                </span>
+                <span lang={lang.split("-")[0]} className="text-[21px] font-bold leading-snug text-blue-950">
+                  {english && c.en ? c.en : t(c.hi)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {split && ask ? (
+        <HindiLine className="text-center text-[30px] font-extrabold leading-tight" hi={ask.hi} en={ask.en} hints={hints} />
+      ) : (
+        <HindiLine className="text-[24px] font-bold leading-snug" hi={line.hi} en={line.en} hints={hints} />
+      )}
 
       {askedWhatIsWrong ? (
         <HindiLine
