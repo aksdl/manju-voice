@@ -114,6 +114,8 @@ export default function Home({
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
+  const [typing, setTyping] = useState(false); // "लिखकर बताइए": type the check-in instead
+  const [typed, setTyped] = useState("");
   const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
   const [carer, setCarer] = useState<"ask" | "ok" | "hard" | null>(null); // weekly "how are you?"
   const [week, setWeek] = useState<WeekDay[]>([]); // last 7 days for the dots
@@ -740,6 +742,42 @@ export default function Home({
                 />
               </div>
             ) : null}
+            {/* Or type it (a family member who prefers typing): the same path as speech. */}
+            {typing ? (
+              <form
+                className="rise flex w-full flex-col gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const text = typed.trim();
+                  if (!text) return;
+                  setTyped("");
+                  setTyping(false);
+                  cancelListening();
+                  void understand(text, "checkin");
+                }}
+              >
+                <textarea
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  rows={2}
+                  autoFocus
+                  placeholder={hiUi.typePlaceholder}
+                  className="w-full rounded-2xl border-2 border-gray-300 bg-white px-4 py-3 text-[20px] shadow-sm focus:border-blue-700 focus:outline-none"
+                />
+                <button type="submit" className="press min-h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-900 text-[22px] font-bold text-white">
+                  <HindiLine hi={hiUi.send} en={ui.send} hints={hints} hintClassName="text-blue-100" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTyping(true)}
+                className="press flex min-h-12 items-center gap-2 rounded-full bg-white px-5 text-lg font-semibold text-gray-700 shadow-sm ring-1 ring-black/10"
+              >
+                <span aria-hidden="true">⌨️</span>
+                <HindiLine hi={hiUi.typeInstead} en={ui.typeInstead} hints={hints} />
+              </button>
+            )}
           </section>
 
           {liveTranscript}

@@ -41,3 +41,11 @@ test("train concession, Jan Aushadhi and the social worker are always shown", ()
     for (const id of ["railway", "janAushadhi", "socialWorker"]) assert.ok(list.includes(id), id);
   }
 });
+
+test("spoken version: no abbreviations, 70+ in words, helpline digit by digit, a pause at the end", async () => {
+  const { spoken } = await import("./finance.ts");
+  assert.equal(spoken("आयुष्मान कार्ड (PM-JAY) — नाम जाँचिए"), "आयुष्मान कार्ड। नाम जाँचिए।");
+  assert.equal(spoken("आयुष्मान वय वंदना कार्ड (70+)"), "आयुष्मान वय वंदना कार्ड 70 साल या ज़्यादा।");
+  assert.equal(spoken("हेल्पलाइन 14555 पर फ़ोन कीजिए, या पास के जन सेवा केंद्र (CSC) जाइए।"), "हेल्पलाइन 1 4 5 5 5 पर फ़ोन कीजिए, या पास के जन सेवा केंद्र जाइए।");
+  assert.equal(spoken("हर साल ₹5 लाख तक"), "हर साल ₹5 लाख तक।");
+});

@@ -30,7 +30,9 @@ export default function Page() {
   useEffect(() => {
     const p = loadProfile();
     setProfile(p);
-    setHints(loadSettings().englishHints);
+    // No English hint lines: the chosen language decides everything (English is just another language).
+    setHints(false);
+    if (loadSettings().englishHints) saveSettings({ englishHints: false });
     // After the death rule, the app stays on the sorry screen: no greeting, no daily question.
     setScreen(!p ? "setup" : isPatientDied() ? "sorry" : "home");
   }, []);
@@ -54,9 +56,9 @@ export default function Page() {
     return (
       <Setup
         hints={hints}
-        onDone={(p) => finishSetup(p, false)} // a real caregiver: no English hint lines (demo turns them on)
+        onDone={(p) => finishSetup(p, false)}
         onDemo={(p) => {
-          finishSetup(p, true);
+          finishSetup(p, false);
           loadDemoData(p.patientTerm);
         }}
       />

@@ -122,10 +122,16 @@ export const hiUi = {
   speakLanguage: "या अपनी भाषा में कुछ भी बोलिए", // welcome mic: choose the language by speaking; DRAFT
   speakYourLanguage: "अपनी भाषा में बोलिए।", // spoken welcome, after "नमस्ते"; DRAFT
   // Setup by voice (she may not read or write). DRAFT by Claude Code, for the team's review (30 Nov 2026).
-  askName: "आपका नाम क्या है? बोलिए।",
-  askGender: "मरीज़ महिला हैं या पुरुष?",
-  askHospitalName: "अस्पताल का नाम बोलिए।",
-  askHospitalPhone: "अस्पताल का फ़ोन नंबर बोलिए।",
+  // "बोलिए या लिखिए" — she may speak or type (the team's request, 30 Nov 2026). DRAFT.
+  askName: "आपका नाम क्या है? बोलिए या लिखिए।",
+  askTerm: "मरीज़ को घर में किस नाम से बुलाते हैं? बोलिए या नीचे से चुनिए।",
+  askGender: "मरीज़ महिला हैं या पुरुष? बोलिए या नीचे से चुनिए।",
+  askHospitalName: "अस्पताल का नाम बोलिए या लिखिए।",
+  askHospitalPhone: "अस्पताल का फ़ोन नंबर बोलिए या लिखिए।",
+  // Daily check-in by typing (a family member who prefers typing). DRAFT.
+  typeInstead: "लिखकर बताइए",
+  typePlaceholder: "यहाँ लिखिए, जैसे: आज दो बार उल्टी हुई",
+  send: "भेजिए",
   setupReadback: "मैंने लिखा: {name} जी। मरीज़: {patient}। अस्पताल: {hospital}। फ़ोन: {phone}। सही है?",
   back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
   // Shown and spoken when Chrome blocks the mic. Written by Claude Code, kept with the team's OK (28 Nov 2026).

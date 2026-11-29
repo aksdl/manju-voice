@@ -16,14 +16,17 @@ export const financeUi = {
   },
   later: { hi: "बाद में", en: "Later" },
   intro: {
-    hi: "इलाज के ख़र्च में सरकार से मदद मिल सकती है। मैं चार छोटे सवाल पूछूँगी।",
-    en: "The government may help with treatment costs. I will ask four short questions.",
+    hi: "इलाज के ख़र्च में सरकार से मदद मिल सकती है। मैं चार छोटे सवाल पूछूँगी। बोलकर या बटन दबाकर जवाब दीजिए।",
+    en: "The government may help with treatment costs. I will ask four short questions. Answer by speaking or by pressing a button.",
   },
   dontKnow: { hi: "पता नहीं", en: "Don't know" },
   results: {
     hi: "आपके लिए ये मदद हो सकती है। हर एक पर दबाकर सुनिए।",
     en: "This help may be available to you. Tap each one to listen.",
   },
+  // Spoken (like a person would say it): "{n} तरह की मदद… जैसे — …। हर एक पर दबाकर पूरी बात सुनिए।" DRAFT.
+  resultsSpokenIntro: { hi: "आपके लिए {n} तरह की मदद हो सकती है। जैसे —", en: "{n} kinds of help may be available to you. For example —" },
+  resultsSpokenOutro: { hi: "हर एक पर दबाकर पूरी बात सुनिए।", en: "Tap each one to hear all about it." },
   disclaimer: {
     hi: "यह सिर्फ़ जानकारी है। पक्का पता अस्पताल के आयुष्मान मित्र या सोशल वर्कर से कीजिए।",
     en: "This is information only. Confirm with the hospital's Ayushman Mitra or social worker.",
@@ -51,6 +54,7 @@ export type SchemeCard = {
   bring: Line | null;
   where: Line;
   source: { name: string; url: string } | null;
+  call?: string; // a helpline she can call with one tap (e.g. 14555)
 };
 
 export const SCHEMES: Record<string, SchemeCard> = {
@@ -78,6 +82,7 @@ export const SCHEMES: Record<string, SchemeCard> = {
       en: "Call the helpline 14555, or go to the nearest Common Service Centre (CSC).",
     },
     source: { name: "National Health Authority — PM-JAY", url: "https://pmjay.gov.in/" },
+    call: "14555",
   },
   vayVandana: {
     id: "vayVandana",
@@ -89,6 +94,7 @@ export const SCHEMES: Record<string, SchemeCard> = {
     bring: { hi: "आधार कार्ड", en: "Aadhaar card" },
     where: { hi: "हेल्पलाइन 14555 पर फ़ोन कीजिए, या आयुष्मान ऐप से बनवाइए।", en: "Call the helpline 14555, or apply in the Ayushman app." },
     source: { name: "Press Information Bureau (Govt. of India)", url: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2082288" },
+    call: "14555",
   },
   hmcpf: {
     id: "hmcpf",

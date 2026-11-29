@@ -49,7 +49,7 @@ type Q = "name" | "term" | "gender" | "hospital" | "phone" | "confirm";
 const STEP_OF: Record<Q, number> = { name: 1, term: 2, gender: 2, hospital: 3, phone: 3, confirm: 4 };
 const QUESTION: Record<Exclude<Q, "confirm">, { hi: string; en: string }> = {
   name: { hi: hiUi.askName, en: ui.askName },
-  term: { hi: hiUi.patientTerm, en: ui.patientTerm },
+  term: { hi: hiUi.askTerm, en: ui.askTerm },
   gender: { hi: hiUi.askGender, en: ui.askGender },
   hospital: { hi: hiUi.askHospitalName, en: ui.askHospitalName },
   phone: { hi: hiUi.askHospitalPhone, en: ui.askHospitalPhone },

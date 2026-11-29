@@ -19,6 +19,21 @@ export function parseAnswer(text: string): Answer | null {
   return parseYesNo(text);
 }
 
+/**
+ * The SPOKEN version of a line (the screen keeps the written one): no abbreviations in brackets
+ * ("(PM-JAY)" was heard as "पीएमजेआरवाई"), "(70+)" as words, helplines digit by digit, a full stop
+ * at the end so the voice pauses.
+ */
+export function spoken(text: string, lang: "hi" | "en" = "hi"): string {
+  let s = text
+    .replace(/\(70\+\)/g, lang === "hi" ? " 70 साल या ज़्यादा" : " 70 or older")
+    .replace(/\s*\((?:[A-Z][A-Z-]+)\)/g, "") // (PM-JAY), (CSC), (RCC)
+    .replace(/\s+[—–]\s+/g, lang === "hi" ? "। " : ". ")
+    .replace(/\d{5,}/g, (d) => d.split("").join(" ")); // helpline 14555 → 1 4 5 5 5 (digit by digit)
+  s = s.replace(/\s+/g, " ").trim();
+  return /[।.?!]$/.test(s) ? s : `${s}${lang === "hi" ? "।" : "."}`;
+}
+
 const maybe = (a: Answer | undefined) => a === "yes" || a === "unknown" || a === undefined;
 
 /** The schemes to show, most useful first. */
