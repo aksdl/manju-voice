@@ -654,19 +654,7 @@ export default function Home({
               <span aria-hidden="true">🌐</span>
               <span lang={replyLang.split("-")[0]}>{LANG_NAMES[replyLang]}</span>
             </button>
-            {replyLang !== ENGLISH ? (
-              <button
-                type="button"
-                onClick={() => onHintsChange(!hints)}
-                aria-pressed={hints}
-                aria-label={ui.englishHints}
-                className={`press min-h-12 rounded-full px-4 text-base font-bold shadow-sm ring-1 ${
-                  hints ? "bg-brand text-white ring-brand" : "bg-white text-gray-700 ring-black/10"
-                }`}
-              >
-                EN
-              </button>
-            ) : null}
+            {/* No EN toggle: English is a language choice (🌐); in demo mode the English hints are on for judges. */}
           </>
         }
       />

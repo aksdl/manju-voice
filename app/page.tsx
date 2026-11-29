@@ -54,7 +54,7 @@ export default function Page() {
     return (
       <Setup
         hints={hints}
-        onDone={(p) => finishSetup(p, hints)}
+        onDone={(p) => finishSetup(p, false)} // a real caregiver: no English hint lines (demo turns them on)
         onDemo={(p) => {
           finishSetup(p, true);
           loadDemoData(p.patientTerm);
