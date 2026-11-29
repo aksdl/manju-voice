@@ -221,6 +221,32 @@ function hasUserActivation(): boolean {
   return ua ? ua.hasBeenActive : true;
 }
 
+const SILENT_WAV = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+let autoplayProbe: Promise<boolean> | null = null;
+
+/**
+ * May the page play sound before her first tap? Chrome allows it on sites she uses often and for an
+ * installed app. Checked once by playing 0.1 s of silence (not muted: muted sound is always allowed).
+ * Only Sarvam's voice (an audio file) benefits; the browser's own voice always waits for a tap.
+ */
+export function canAutoplay(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if (hasUserActivation()) return Promise.resolve(true);
+  if (!autoplayProbe) {
+    autoplayProbe = (async () => {
+      try {
+        const a = new Audio(SILENT_WAV);
+        await a.play();
+        a.pause();
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+  }
+  return autoplayProbe;
+}
+
 /**
  * Speak lines in order, in the app language (replaces anything currently being spoken).
  * Pass { hi, en } where MANJU has its own English for a line; a plain string is Hindi only.
@@ -245,6 +271,15 @@ export function speak(lines: Say | Say[], onDone?: () => void): void {
     return;
   }
   pending = { lines: list, onDone, gen };
+  // Sound allowed without a tap (e.g. installed app): Sarvam's voice speaks now. Else: the first tap.
+  void checkSarvam()
+    .then((on) => (on ? canAutoplay() : false))
+    .then((ok) => {
+      if (ok && pending && pending.gen === gen && gen === generation) {
+        pending = null;
+        void speakNow(list, gen, onDone);
+      }
+    });
   if (!gestureListenerAttached) {
     gestureListenerAttached = true;
     document.addEventListener(
@@ -317,7 +352,7 @@ export function speakEach(
 /** Prepare the voices for speakEach in the background (so the welcome plays without gaps). */
 export async function warmUpEach(items: { text: string; lang: ReplyLang }[]): Promise<void> {
   if (!(await checkSarvam())) return;
-  for (const { text, lang } of items) await sarvamAudio(text, lang);
+  await Promise.all(items.map(({ text, lang }) => sarvamAudio(text, lang))); // all at once: ready sooner
 }
 
 export function stopSpeaking(): void {

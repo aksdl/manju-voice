@@ -15,6 +15,7 @@ import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
 import { ENGLISH, getReplyLang, HINDI, REPLY_LANGS, setReplyLang, translate, useT, type ReplyLang } from "@/lib/lang";
 import {
+  canAutoplay,
   checkSarvam,
   SILENCE_SHORT_MS,
   sarvamReady,
@@ -100,7 +101,8 @@ export default function Setup({
     );
 
   const [step, setStep] = useState(0); // 0 welcome · 1 name · 2 patient · 3 hospital · 4 confirm
-  const [started, setStarted] = useState(false); // the first tap happened
+  const [started, setStarted] = useState(false); // the first tap happened (or sound was allowed without one)
+  const startedRef = useRef(false);
   const [saying, setSaying] = useState<number | null>(null); // menu number being spoken now
   const [showMore, setShowMore] = useState(false); // 8–11 shown
   const [listeningQ, setListeningQ] = useState<Q | null>(null);
@@ -138,15 +140,18 @@ export default function Setup({
       canDetectRef.current = on;
       if (!on) return;
       const out: Partial<Record<ReplyLang, string>> = { [HINDI]: menuLineHi(MAIN_MENU[0]) };
-      for (const m of [...MAIN_MENU, ...MORE_MENU]) {
-        if (m.lang === HINDI) continue;
-        const text = await translate(menuLineHi(m), m.lang);
-        if (!alive) return;
+      const others = [...MAIN_MENU, ...MORE_MENU].filter((m) => m.lang !== HINDI);
+      const texts = await Promise.all(others.map((m) => translate(menuLineHi(m), m.lang))); // all at once
+      if (!alive) return;
+      others.forEach((m, i) => {
+        const text = texts[i];
         if (text) out[m.lang] = text;
-        linesRef.current = { ...out };
-        setLines({ ...out });
-      }
-      void warmUpEach(menuItems(MAIN_MENU).map(({ text, lang }) => ({ text, lang }))); // no gaps when it plays
+      });
+      linesRef.current = { ...out };
+      setLines({ ...out });
+      await warmUpEach(menuItems(MAIN_MENU).map(({ text, lang }) => ({ text, lang }))); // no gaps when it plays
+      // Sound allowed without a tap (e.g. the installed app): the menu starts by itself.
+      if (alive && !startedRef.current && (await canAutoplay()) && alive && !startedRef.current) start();
     });
     return () => {
       alive = false;
@@ -195,6 +200,8 @@ export default function Setup({
 
   /** The first tap: the spoken menu starts. */
   const start = () => {
+    if (startedRef.current) return;
+    startedRef.current = true;
     setStarted(true);
     repeatsLeft.current = 1;
     playMenu(MAIN_MENU, canDetectRef.current);
