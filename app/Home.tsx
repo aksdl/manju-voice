@@ -73,7 +73,7 @@ import type { SymptomName } from "@/lib/parser/types";
 import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
 import { financeUi } from "@/lib/strings/finance";
 import { ESCALATION, ruleInfo } from "@/lib/sources";
-import HindiLine from "./HindiLine";
+import HindiLine, { InlineLine } from "./HindiLine";
 import Readback from "./Readback";
 import StatusLine from "./StatusLine";
 import TapButtons from "./TapButtons";
@@ -1109,7 +1109,8 @@ export default function Home({
             onClick={() => stopSpeaking()}
             className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
           >
-            <span aria-hidden="true">📚</span> <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
+            <span aria-hidden="true">📚</span> <InlineLine hi={hiUi.sourcesLink} en={ui.sourcesLink} />
+            {replyLang !== ENGLISH ? <span lang="en"> · {ui.sourcesLink}</span> : null}
           </Link>
           {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
           {phase === "home" && profile.isDemo ? (
@@ -1118,7 +1119,7 @@ export default function Home({
               onClick={loadDemo}
               className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
             >
-              <span aria-hidden="true">🔄</span> <span lang="hi">{hiUi.loadDemoButton}</span>
+              <span aria-hidden="true">🔄</span> <InlineLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} />
             </button>
           ) : null}
         </div>

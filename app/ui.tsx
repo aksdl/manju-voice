@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import HindiLine from "./HindiLine";
+import HindiLine, { InlineLine } from "./HindiLine";
 import type { WeekDay } from "@/lib/week";
 
 type Line = { hi: string; en?: string };
@@ -146,7 +146,7 @@ export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: 
   return (
     <Link href={href} className="press block rounded-3xl bg-white p-4 shadow-[0_8px_24px_-16px_rgba(30,58,138,0.45)] ring-1 ring-black/5" aria-label={title.en}>
       <p className="mb-3 flex items-center justify-between text-sm font-semibold text-gray-600">
-        <span lang={lang.split("-")[0]}>{title.hi}</span>
+        <InlineLine hi={title.hi} en={title.en} />
         <span className="text-lg text-gray-300" aria-hidden="true">
           →
         </span>

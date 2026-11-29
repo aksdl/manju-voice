@@ -15,7 +15,7 @@ import { speak, stopSpeaking } from "@/lib/speech";
 import { briefingLines } from "@/lib/briefing";
 import { hi as hiStr } from "@/lib/strings/hi";
 import { enHints } from "@/lib/strings/en";
-import HindiLine from "../HindiLine";
+import HindiLine, { InlineLine } from "../HindiLine";
 
 const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDateTime = (iso: string) => {
@@ -91,12 +91,12 @@ export default function ReportPage() {
             className="press flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-4 text-lg font-bold shadow-sm ring-1 ring-black/10"
           >
             <span aria-hidden="true">←</span>
-            <span lang="hi">{hiUi.back}</span>
+            <InlineLine hi={hiUi.back} en={ui.back} />
           </Link>
           <p className="ml-auto flex min-w-0 items-center gap-2 text-base font-bold text-brand">
             <span aria-hidden="true">📋</span>
-            <span lang="hi" className="truncate">
-              {hiUi.reportButton}
+            <span className="truncate">
+              <InlineLine hi={hiUi.reportButton} en={ui.reportButton} />
             </span>
           </p>
         </div>

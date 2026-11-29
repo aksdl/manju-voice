@@ -29,7 +29,7 @@ import {
 } from "@/lib/speech";
 import { normalize, parseYesNo } from "@/lib/parser/keywords";
 import { extractHospital, extractName, extractPhone, extractTerm, parseGender, spokenDigits } from "@/lib/setupVoice";
-import HindiLine from "./HindiLine";
+import HindiLine, { InlineLine } from "./HindiLine";
 import Readback from "./Readback";
 import { MicButton, StepDots } from "./ui";
 
@@ -570,7 +570,7 @@ export default function Setup({
           }}
           className="press min-h-12 rounded-full bg-white px-4 text-lg font-semibold shadow-sm ring-1 ring-black/10"
         >
-          ← <span lang="hi">{hiUi.back}</span>
+          ← <InlineLine hi={hiUi.back} en={ui.back} />
         </button>
         <StepDots total={3} current={step - 1} />
       </div>

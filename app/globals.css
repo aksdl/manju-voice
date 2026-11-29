@@ -198,19 +198,19 @@ a {
       radial-gradient(900px 600px at 110% 110%, #fde7d3 0%, transparent 55%),
       var(--color-paper);
   }
+  /* The phone is the hero; the panel beside it is narrow and light. */
   .stage {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 420px) auto;
+    justify-content: center;
     align-items: center;
-    gap: 56px;
-    max-width: 1180px;
+    gap: clamp(40px, 6vw, 96px);
     min-height: 100vh;
     margin: 0 auto;
     padding: 24px 40px;
   }
   .stage-aside {
     display: block;
-    max-width: 560px;
   }
   .stage-phone {
     display: block;
@@ -222,8 +222,9 @@ a {
   .stage-frame {
     display: block;
     position: relative;
+    zoom: var(--stage-z, 1);
     width: 412px;
-    height: min(880px, calc(100vh - 48px));
+    height: min(880px, calc((100vh - 48px) / var(--stage-z, 1)));
     border-radius: 48px;
     border: 12px solid #111827;
     background: var(--color-paper);

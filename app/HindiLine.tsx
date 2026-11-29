@@ -33,3 +33,9 @@ export default function HindiLine({
     </div>
   );
 }
+
+/** The same line inside a sentence or a button (a <span>): English, her language, or Hindi. */
+export function InlineLine({ hi, en }: { hi: string; en?: string }) {
+  const { t, lang } = useT();
+  return <span lang={lang.split("-")[0]}>{lang === ENGLISH && en ? en : t(hi)}</span>;
+}

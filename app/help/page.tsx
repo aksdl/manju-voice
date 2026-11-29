@@ -12,9 +12,9 @@ import { financeQuestions, financeUi, type Line, type SchemeCard } from "@/lib/s
 import { matchSchemes, parseAnswer, spoken, type Answer, type FinanceAnswers } from "@/lib/finance";
 import { fill, hi, hiUi } from "@/lib/strings/hi";
 import { enHints, patientTermEn, ui } from "@/lib/strings/en";
-import { getReplyLang, HINDI } from "@/lib/lang";
+import { ENGLISH, getReplyLang, HINDI } from "@/lib/lang";
 import { SILENCE_SHORT_MS, speak, startListening, stopSpeaking, sttSupported, warmUpVoices, type Listener, type Say } from "@/lib/speech";
-import HindiLine from "../HindiLine";
+import HindiLine, { InlineLine } from "../HindiLine";
 import { CallBar, PhoneIcon, StepDots } from "../ui";
 import { logCallTap } from "@/lib/storage";
 
@@ -257,7 +257,8 @@ export default function HelpPage() {
             <HindiLine hi={financeUi.again.hi} en={financeUi.again.en} hints={hints} />
           </button>
           <Link href="/sources" className="text-center text-base text-gray-700 underline">
-            <span lang="hi">{hiUi.sourcesLink}</span> · <span lang="en">{ui.sourcesLink}</span>
+            <InlineLine hi={hiUi.sourcesLink} en={ui.sourcesLink} />
+            {getReplyLang() !== ENGLISH ? <span lang="en"> · {ui.sourcesLink}</span> : null}
           </Link>
         </section>
       )}
