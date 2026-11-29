@@ -4,15 +4,16 @@
 //   0 welcome (language, Try the demo)  →  1 her name  →  2 the patient  →  3 the hospital.
 // "Try the demo" is on the first screen, for judges who open the app cold.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hi, hiUi, patientTerms, type Gender } from "@/lib/strings/hi";
 import { enHints, ui } from "@/lib/strings/en";
 import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
-import { ENGLISH, setReplyLang, useT } from "@/lib/lang";
+import { ENGLISH, REPLY_LANGS, setReplyLang, useT } from "@/lib/lang";
+import { checkSarvam, sarvamReady, speak, startListening, stopSpeaking, type Listener } from "@/lib/speech";
 import LanguagePicker from "./LanguagePicker";
 import HindiLine from "./HindiLine";
-import { StepDots } from "./ui";
+import { MicButton, StepDots } from "./ui";
 
 const OTHER = "__other__";
 
@@ -56,6 +57,45 @@ export default function Setup({
   const [hospitalName, setHospitalName] = useState("");
   const [hospitalPhone, setHospitalPhone] = useState("");
   const [triedStep, setTriedStep] = useState(-1);
+
+  // "Or just say something in your language": Sarvam detects the language, the app switches to it
+  // and greets her in it — choosing a language without reading. Only with the Sarvam key.
+  const [canDetect, setCanDetect] = useState(sarvamReady());
+  const [detecting, setDetecting] = useState(false);
+  const listener = useRef<Listener | null>(null);
+  useEffect(() => {
+    void checkSarvam().then(setCanDetect);
+    return () => listener.current?.cancel();
+  }, []);
+
+  const welcome = () => speak({ hi: hiUi.tagline, en: ui.tagline }); // in the (new) app language
+
+  const detectLanguage = () => {
+    if (detecting) {
+      listener.current?.stop(); // second tap: stop and use what was heard
+      return;
+    }
+    const l = startListening(
+      {
+        onUpdate: () => {},
+        onEnd: ({ text, languageCode }) => {
+          listener.current = null;
+          setDetecting(false);
+          if (text && languageCode && (REPLY_LANGS as readonly string[]).includes(languageCode)) {
+            setReplyLang(languageCode);
+            welcome();
+          } else {
+            speak({ hi: hi.notHeard, en: enHints.notHeard });
+          }
+        },
+      },
+      { sarvam: true, sttMode: "transcribe", detectLanguage: true },
+    );
+    if (l) {
+      listener.current = l;
+      setDetecting(true);
+    }
+  };
 
   const patientTerm = term === OTHER ? otherTerm.trim() : term;
   const missing = {
@@ -105,13 +145,33 @@ export default function Setup({
         </section>
 
         <section className="rise rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          {canDetect ? (
+            <div className="mb-5 flex items-center gap-4 rounded-2xl bg-blue-50 p-4 ring-1 ring-blue-900/10">
+              <MicButton
+                size="sm"
+                listening={detecting}
+                onClick={detectLanguage}
+                label={ui.speakLanguage}
+              />
+              <HindiLine
+                className={`text-[20px] font-semibold leading-snug ${detecting ? "text-red-800" : "text-blue-950"}`}
+                hi={detecting ? hi.listening : hiUi.speakLanguage}
+                en={detecting ? enHints.listening : ui.speakLanguage}
+                hints={hints}
+              />
+            </div>
+          ) : null}
           <LanguagePicker value={lang} onChange={setReplyLang} />
         </section>
 
         <div className="flex flex-col gap-3">
           <button
             type="button"
-            onClick={() => setStep(1)}
+            onClick={() => {
+              listener.current?.cancel();
+              stopSpeaking();
+              setStep(1);
+            }}
             className="press min-h-20 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-6 text-[26px] font-bold text-white shadow-[0_12px_28px_-12px_rgba(4,120,87,0.9)]"
           >
             {L("setupTitle")} →

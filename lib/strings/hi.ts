@@ -113,6 +113,7 @@ export const hiUi = {
   todayDone: "आज की बात लिख ली है",
   next: "आगे",
   tagline: "रोज़ बस बोलिए। MANJU लिख लेगी, ख़तरे पर बताएगी, और डॉक्टर के लिए रिपोर्ट बनाएगी।",
+  speakLanguage: "या अपनी भाषा में कुछ भी बोलिए", // welcome mic: choose the language by speaking; DRAFT
   back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
   // Shown and spoken when Chrome blocks the mic. Written by Claude Code, kept with the team's OK (28 Nov 2026).
   micDenied: "माइक बंद है। ऊपर पते के पास ताले 🔒 पर दबाइए, माइक्रोफ़ोन चालू कीजिए, फिर पेज दोबारा खोलिए। या नीचे के बटन दबाइए।",

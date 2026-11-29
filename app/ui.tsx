@@ -43,11 +43,11 @@ export function MicButton({
 }: {
   listening: boolean;
   disabled?: boolean;
-  size?: "lg" | "md";
+  size?: "lg" | "md" | "sm";
   onClick: () => void;
   label: string;
 }) {
-  const box = size === "lg" ? "h-44 w-44" : "h-28 w-28";
+  const box = size === "lg" ? "h-44 w-44" : size === "md" ? "h-28 w-28" : "h-20 w-20 shrink-0";
   return (
     <div className={`relative ${box}`}>
       {listening ? (
@@ -69,7 +69,7 @@ export function MicButton({
             : `bg-gradient-to-br from-blue-600 to-blue-900 ${disabled ? "" : "mic-idle"}`
         }`}
       >
-        <MicIcon size={size === "lg" ? 76 : 50} />
+        <MicIcon size={size === "lg" ? 76 : size === "md" ? 50 : 36} />
       </button>
     </div>
   );
