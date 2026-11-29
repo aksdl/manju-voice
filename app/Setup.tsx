@@ -9,13 +9,29 @@ import { hi, hiUi, patientTerms, type Gender } from "@/lib/strings/hi";
 import { enHints, ui } from "@/lib/strings/en";
 import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
-import { ENGLISH, REPLY_LANGS, setReplyLang, useT } from "@/lib/lang";
+import { ENGLISH, HINDI, REPLY_LANGS, setReplyLang, translate, useT, type ReplyLang } from "@/lib/lang";
 import { checkSarvam, sarvamReady, speak, startListening, stopSpeaking, type Listener } from "@/lib/speech";
 import LanguagePicker from "./LanguagePicker";
 import HindiLine from "./HindiLine";
 import { MicButton, StepDots } from "./ui";
 
 const OTHER = "__other__";
+
+// "Hello" in each language MANJU speaks, in its own script — so every person sees, within seconds,
+// an invitation in their own language, without reading Hindi. (Standard greetings, not new text.)
+const GREETINGS: Record<ReplyLang, string> = {
+  "hi-IN": "नमस्ते",
+  "bn-IN": "নমস্কার",
+  "od-IN": "ନମସ୍କାର",
+  "ta-IN": "வணக்கம்",
+  "te-IN": "నమస్కారం",
+  "kn-IN": "ನಮಸ್ಕಾರ",
+  "ml-IN": "നമസ്കാരം",
+  "mr-IN": "नमस्कार",
+  "gu-IN": "નમસ્તે",
+  "pa-IN": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ",
+  "en-IN": "Hello",
+};
 
 const inputClass =
   "mt-3 block w-full rounded-2xl border-2 border-gray-300 bg-white px-5 py-4 text-[22px] shadow-sm focus:border-blue-700 focus:outline-none";
@@ -69,6 +85,32 @@ export default function Setup({
   }, []);
 
   const welcome = () => speak({ hi: hiUi.tagline, en: ui.tagline }); // in the (new) app language
+
+  // The instruction "say something in your language", in each language (Sarvam translations),
+  // shown in turn under the matching greeting.
+  const [instruction, setInstruction] = useState<Partial<Record<ReplyLang, string>>>({
+    [HINDI]: hiUi.speakLanguage,
+    [ENGLISH]: ui.speakLanguage,
+  });
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!canDetect) return;
+    let alive = true;
+    void (async () => {
+      for (const l of REPLY_LANGS) {
+        if (l === HINDI || l === ENGLISH) continue;
+        const text = await translate(hiUi.speakLanguage, l);
+        if (!alive) return;
+        if (text) setInstruction((m) => ({ ...m, [l]: text }));
+      }
+    })();
+    const id = setInterval(() => setTurn((n) => n + 1), 2200);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [canDetect]);
+  const shownLang = REPLY_LANGS[turn % REPLY_LANGS.length];
 
   const detectLanguage = () => {
     if (detecting) {
@@ -144,23 +186,27 @@ export default function Setup({
           <HindiLine className="text-[21px] font-semibold leading-snug text-gray-800" hi={hiUi.tagline} en={ui.tagline} hints={hints} />
         </section>
 
+        {canDetect ? (
+          // Voice first, and not tied to any one language: a big mic, and "hello" + "say something in
+          // your language" cycling through every language in its own script. She taps and speaks.
+          <section className="rise flex flex-col items-center gap-4 rounded-3xl bg-gradient-to-br from-blue-50 to-white p-6 shadow-sm ring-1 ring-blue-900/10">
+            <MicButton listening={detecting} onClick={detectLanguage} label={ui.speakLanguage} />
+            {detecting ? (
+              <HindiLine className="text-center text-[24px] font-semibold text-red-800" hi={hi.listening} en={enHints.listening} hints={false} />
+            ) : (
+              <div key={shownLang} className="rise min-h-24 text-center" aria-live="off">
+                <p lang={shownLang.split("-")[0]} className="text-[34px] font-extrabold text-brand">
+                  {GREETINGS[shownLang]}
+                </p>
+                <p lang={instruction[shownLang] ? shownLang.split("-")[0] : "hi"} className="text-[19px] font-semibold text-gray-700">
+                  {instruction[shownLang] ?? hiUi.speakLanguage}
+                </p>
+              </div>
+            )}
+          </section>
+        ) : null}
+
         <section className="rise rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
-          {canDetect ? (
-            <div className="mb-5 flex items-center gap-4 rounded-2xl bg-blue-50 p-4 ring-1 ring-blue-900/10">
-              <MicButton
-                size="sm"
-                listening={detecting}
-                onClick={detectLanguage}
-                label={ui.speakLanguage}
-              />
-              <HindiLine
-                className={`text-[20px] font-semibold leading-snug ${detecting ? "text-red-800" : "text-blue-950"}`}
-                hi={detecting ? hi.listening : hiUi.speakLanguage}
-                en={detecting ? enHints.listening : ui.speakLanguage}
-                hints={hints}
-              />
-            </div>
-          ) : null}
           <LanguagePicker value={lang} onChange={setReplyLang} />
         </section>
 
