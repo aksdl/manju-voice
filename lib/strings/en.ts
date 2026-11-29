@@ -98,6 +98,12 @@ export const ui = {
   next: "Next",
   tagline: "Just speak each day. MANJU writes it down, warns about danger signs, and makes a report for the doctor.",
   speakLanguage: "Or just say something in your language",
+  speakYourLanguage: "Speak in your language.",
+  askName: "What is your name? Please say it.",
+  askGender: "Is the patient a woman or a man?",
+  askHospitalName: "Say the hospital's name.",
+  askHospitalPhone: "Say the hospital's phone number.",
+  setupReadback: "I wrote: {name} ji. Patient: {patient}. Hospital: {hospital}. Phone: {phone}. Is that right?",
   back: "Back",
   micDenied:
     "The microphone is blocked. Tap the lock 🔒 next to the address at the top, turn on Microphone, then reload the page. Or tap the buttons below.",

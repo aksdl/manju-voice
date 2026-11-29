@@ -1,0 +1,93 @@
+// Setup by voice (for someone who cannot read or write): read the useful part out of her spoken answer.
+//   "मेरा नाम सुनीता है" → "सुनीता"      "मैं उन्हें अम्मा बुलाती हूँ" → "अम्मा"
+//   "औरत" / "महिला" → "f"                "नौ आठ सात…" / "98765…" → digits
+// Plain functions, no React, so they can be unit-tested. A family member can always type instead.
+//
+// Imports use the ".ts" extension so the Node test runner can load this file directly.
+
+import { normalize } from "./parser/keywords.ts";
+
+const clean = (w: string) => normalize(w).replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, "");
+const words = (text: string) => text.split(/[\s,।॥.!?]+/).filter(Boolean);
+
+/** Drop filler words; keep her words in their original spelling. */
+function strip(text: string, fillers: Set<string>, max: number): string {
+  const kept = words(text).filter((w) => !fillers.has(clean(w)) && clean(w) !== "");
+  return kept.slice(0, max).join(" ").trim();
+}
+const set = (list: string[]) => new Set(list.map(normalize));
+
+// "my name is …" in the languages MANJU speaks, plus polite words.
+const NAME_FILLERS = set([
+  "मेरा", "मेरी", "नाम", "है", "हूँ", "हूं", "मैं", "जी", "तो", "बस",
+  "my", "name", "is", "i", "am", "i'm", "it's", "its", "this",
+  "আমার", "নাম", "আমি", // Bengali
+  "ମୋର", "ମୋ", "ନାମ", // Odia
+  "என்", "என்னுடைய", "பெயர்", // Tamil
+  "నా", "పేరు", // Telugu
+  "ನನ್ನ", "ಹೆಸರು", // Kannada
+  "എന്റെ", "പേര്", // Malayalam
+  "माझे", "माझं", "माझा", "नाव", "आहे", // Marathi
+  "મારું", "મારુ", "નામ", "છે", // Gujarati
+  "ਮੇਰਾ", "ਨਾਮ", "ਹੈ", // Punjabi
+]);
+
+export function extractName(text: string): string {
+  return strip(text, NAME_FILLERS, 3);
+}
+
+const TERM_FILLERS = set([
+  "मैं", "हम", "उन्हें", "उनको", "इन्हें", "बुलाती", "बुलाता", "बुलाते", "कहती", "कहता", "कहते", "हूँ", "हूं", "हैं", "है",
+  "उनका", "नाम", "जी", "घर", "में", "को",
+  "i", "we", "call", "her", "him", "them", "she", "he", "is", "my",
+]);
+
+/** What she calls the patient ("अम्मा", "माँ", "Mom"). */
+export function extractTerm(text: string): string {
+  return strip(text, TERM_FILLERS, 2);
+}
+
+const FEMALE = set(["महिला", "औरत", "स्त्री", "लड़की", "लेडी", "माँ", "मां", "female", "woman", "lady", "mother", "she"]);
+const MALE = set(["पुरुष", "आदमी", "मर्द", "लड़का", "पिता", "पापा", "male", "man", "father", "he"]);
+
+export function parseGender(text: string): "f" | "m" | null {
+  const ws = words(text).map(clean);
+  if (ws.some((w) => FEMALE.has(w))) return "f";
+  if (ws.some((w) => MALE.has(w))) return "m";
+  return null;
+}
+
+const DIGIT_WORDS: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    शून्य: "0", ज़ीरो: "0", जीरो: "0", zero: "0", एक: "1", one: "1", दो: "2", two: "2", तीन: "3", three: "3",
+    चार: "4", four: "4", पांच: "5", पाँच: "5", five: "5", छह: "6", छः: "6", six: "6", सात: "7", seven: "7",
+    आठ: "8", eight: "8", नौ: "9", nine: "9",
+  }).map(([w, d]) => [normalize(w), d]),
+);
+
+/** A phone number from digits or spoken digit words ("नौ आठ सात…"). */
+export function extractPhone(text: string): string {
+  let out = "";
+  for (const w of words(text)) {
+    const n = clean(w);
+    if (/^\d+$/.test(n)) out += n;
+    else if (DIGIT_WORDS[n]) out += DIGIT_WORDS[n];
+  }
+  return out;
+}
+
+const HOSPITAL_FILLERS = set(["अस्पताल", "का", "नाम", "है", "हॉस्पिटल", "the", "hospital", "name", "is", "it's"]);
+
+/** The hospital's name: keeps "अस्पताल" when it is part of the name ("टाटा मेमोरियल अस्पताल"). */
+export function extractHospital(text: string): string {
+  const ws = words(text);
+  // Only drop a leading "अस्पताल का नाम …" / "the hospital is …" and a trailing "है".
+  let i = 0;
+  while (i < ws.length && HOSPITAL_FILLERS.has(clean(ws[i]))) i++;
+  let j = ws.length;
+  while (j > i && ["है", "is", "हैं"].includes(clean(ws[j - 1]))) j--;
+  return ws.slice(i, j).slice(0, 6).join(" ");
+}
+
+/** Phone digits spaced out, so a voice reads them one by one ("9 8 7 6…"). */
+export const spokenDigits = (phone: string) => phone.replace(/\D/g, "").split("").join(" ");

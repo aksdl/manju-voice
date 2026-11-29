@@ -291,6 +291,49 @@ export async function warmUpVoices(groups: Say[][]): Promise<void> {
   }
 }
 
+/**
+ * Speak several lines, each in ITS OWN language (the welcome: "hello, speak in your language" in every
+ * language, so someone who cannot read hears her own). Sarvam's voice per language; without the key,
+ * only Hindi/English lines are spoken (browser voice). onDone when the last one ends (not if interrupted).
+ */
+export function speakEach(
+  items: { text: string; lang: ReplyLang }[],
+  onDone?: () => void,
+  onItem?: (i: number) => void, // as each line starts (to show what is being said)
+): void {
+  const gen = ++generation;
+  stopAudio();
+  if (ttsSupported()) window.speechSynthesis.cancel();
+  const next = async (i: number): Promise<void> => {
+    if (gen !== generation) return;
+    if (i >= items.length) {
+      onDone?.();
+      return;
+    }
+    const { text, lang } = items[i];
+    onItem?.(i);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      void next(i + 1);
+    };
+    if (await playSarvam([text], lang, gen, finish)) return;
+    if (gen !== generation) return;
+    if (lang === HINDI || lang === ENGLISH) {
+      if (await browserSpeak([text], lang, gen, finish)) return;
+    }
+    finish(); // no voice for this language here: go on
+  };
+  void next(0);
+}
+
+/** Prepare the voices for speakEach in the background (so the welcome plays without gaps). */
+export async function warmUpEach(items: { text: string; lang: ReplyLang }[]): Promise<void> {
+  if (!(await checkSarvam())) return;
+  for (const { text, lang } of items) await sarvamAudio(text, lang);
+}
+
 export function stopSpeaking(): void {
   generation++;
   pending = null;

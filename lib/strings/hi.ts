@@ -114,6 +114,13 @@ export const hiUi = {
   next: "आगे",
   tagline: "रोज़ बस बोलिए। MANJU लिख लेगी, ख़तरे पर बताएगी, और डॉक्टर के लिए रिपोर्ट बनाएगी।",
   speakLanguage: "या अपनी भाषा में कुछ भी बोलिए", // welcome mic: choose the language by speaking; DRAFT
+  speakYourLanguage: "अपनी भाषा में बोलिए।", // spoken welcome, after "नमस्ते"; DRAFT
+  // Setup by voice (she may not read or write). DRAFT by Claude Code, for the team's review (30 Nov 2026).
+  askName: "आपका नाम क्या है? बोलिए।",
+  askGender: "मरीज़ महिला हैं या पुरुष?",
+  askHospitalName: "अस्पताल का नाम बोलिए।",
+  askHospitalPhone: "अस्पताल का फ़ोन नंबर बोलिए।",
+  setupReadback: "मैंने लिखा: {name} जी। मरीज़: {patient}। अस्पताल: {hospital}। फ़ोन: {phone}। सही है?",
   back: "वापस जाइए", // red warning screen, sorry screen, report; added with the team's OK (28 Nov 2026)
   // Shown and spoken when Chrome blocks the mic. Written by Claude Code, kept with the team's OK (28 Nov 2026).
   micDenied: "माइक बंद है। ऊपर पते के पास ताले 🔒 पर दबाइए, माइक्रोफ़ोन चालू कीजिए, फिर पेज दोबारा खोलिए। या नीचे के बटन दबाइए।",

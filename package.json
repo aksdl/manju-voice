@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/parser/keywords.test.ts lib/rules.test.ts lib/followup.test.ts lib/report.test.ts lib/finance.test.ts"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/parser/keywords.test.ts lib/rules.test.ts lib/followup.test.ts lib/report.test.ts lib/finance.test.ts lib/setupVoice.test.ts"
   },
   "dependencies": {
     "next": "16.4.6",
