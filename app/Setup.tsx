@@ -93,6 +93,8 @@ export default function Setup({
   const [saying, setSaying] = useState<number | null>(null); // menu number being spoken now
   const [showMore, setShowMore] = useState(false); // 8–11 shown
   const [listeningQ, setListeningQ] = useState<Q | null>(null);
+  const [live, setLive] = useState(""); // her words while she speaks
+  const [filled, setFilled] = useState<Q | null>(null); // just understood: shown with ✓ and said back
   const [d, setD] = useState<Draft>({ name: "", term: "", otherTerm: "", gender: null, hospital: "", phone: "" });
   const [triedStep, setTriedStep] = useState(-1);
   const draft = useRef(d); // same as d, readable from voice callbacks
@@ -147,6 +149,8 @@ export default function Setup({
 
   const stopVoice = () => {
     menuOpen.current = false;
+    setFilled(null);
+    setLive("");
     currentQ.current = null;
     listener.current?.cancel();
     listener.current = null;
@@ -236,12 +240,16 @@ export default function Setup({
   const listen = (q: Q) => {
     listener.current?.cancel();
     currentQ.current = q;
+    setLive("");
     const l = startListening(
       {
-        onUpdate: () => {},
+        onUpdate: (f, i) => {
+          if (currentQ.current === q) setLive(`${f} ${i}`.trim());
+        },
         onEnd: ({ text }) => {
           listener.current = null;
           setListeningQ(null);
+          setLive("");
           if (currentQ.current !== q) return;
           answer(q, text);
         },
@@ -261,38 +269,56 @@ export default function Setup({
     if (tries.current[q]! <= 1) ask(q);
   };
 
+  /**
+   * She sees it written (green ✓) and hears it said back, THEN the next question comes —
+   * so she knows MANJU understood before it moves on.
+   */
+  const acknowledge = (q: Q, said: string, next: Q) => {
+    setFilled(q);
+    currentQ.current = q;
+    const lang: ReplyLang = /[\u0900-\u097F]/.test(said) ? HINDI : getReplyLang(); // say it as written, never translated
+    speakEach([{ text: said, lang }], () =>
+      setTimeout(() => {
+        setFilled(null);
+        if (currentQ.current === q) ask(next); // not if she tapped something meanwhile
+      }, 900),
+    );
+  };
+
   const answer = (q: Q, text: string) => {
     if (!text.trim()) return retry(q);
     switch (q) {
       case "name": {
-        update({ name: extractName(text) || text.trim() });
-        return ask("term");
+        const name = extractName(text) || text.trim();
+        update({ name });
+        return acknowledge(q, name, "term");
       }
       case "term": {
         const said = extractTerm(text) || text.trim();
         const preset = patientTerms.find((p) => normalize(p.value) === normalize(said));
         if (preset) {
           update({ term: preset.value, gender: preset.gender });
-          return ask("hospital");
+          return acknowledge(q, preset.value, "hospital");
         }
         update({ term: OTHER, otherTerm: said });
-        return ask("gender");
+        return acknowledge(q, said, "gender");
       }
       case "gender": {
         const g = parseGender(text);
         if (!g) return retry(q);
         update({ gender: g });
-        return ask("hospital");
+        return acknowledge(q, g === "f" ? hiUi.female : hiUi.male, "hospital");
       }
       case "hospital": {
-        update({ hospital: extractHospital(text) || text.trim() });
-        return ask("phone");
+        const h = extractHospital(text) || text.trim();
+        update({ hospital: h });
+        return acknowledge(q, h, "phone");
       }
       case "phone": {
         const p = extractPhone(text);
         if (p.length < 3) return retry(q);
         update({ phone: p });
-        return ask("confirm");
+        return acknowledge(q, spokenDigits(p), "confirm");
       }
       case "confirm": {
         const a = parseYesNo(text);
@@ -535,12 +561,21 @@ export default function Setup({
         />
       </section>
 
+      {live ? (
+        <div className="rise rounded-3xl rounded-tl-md bg-white p-4 text-[22px] shadow-sm ring-1 ring-black/5" aria-live="polite">
+          {live}
+        </div>
+      ) : null}
+
       <form key={step} onSubmit={next} className="rise flex flex-col gap-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5" noValidate>
         {step === 1 ? (
           <label className="block text-[24px] font-bold">
             <span className="mb-2 block text-4xl" aria-hidden="true">🙋‍♀️</span>
             {L("yourName")}
-            <input className={inputClass} value={d.name} onChange={(e) => update({ name: e.target.value })} autoComplete="name" />
+            <div className="relative">
+              <input className={`${inputClass} ${filled === "name" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`} value={d.name} onChange={(e) => update({ name: e.target.value })} autoComplete="name" />
+              {filled === "name" ? <Tick /> : null}
+            </div>
             {error(missing.name)}
           </label>
         ) : null}
@@ -554,7 +589,12 @@ export default function Setup({
               </legend>
               <div className="mt-3 flex flex-wrap gap-3">
                 {patientTerms.map((p) => (
-                  <button key={p.value} type="button" className={choiceClass(d.term === p.value)} onClick={() => chooseTerm(p.value)}>
+                  <button
+                    key={p.value}
+                    type="button"
+                    className={`${choiceClass(d.term === p.value)} ${filled === "term" && d.term === p.value ? "ring-4 ring-emerald-500" : ""}`}
+                    onClick={() => chooseTerm(p.value)}
+                  >
                     <span lang="hi">{p.value}</span> <span className="text-base font-normal opacity-80">({p.en})</span>
                   </button>
                 ))}
@@ -595,18 +635,24 @@ export default function Setup({
             <span className="text-4xl" aria-hidden="true">🏥</span>
             <label className="block text-[22px] font-bold">
               {L("hospitalName")}
-              <input className={inputClass} value={d.hospital} onChange={(e) => update({ hospital: e.target.value })} />
+              <div className="relative">
+                <input className={`${inputClass} ${filled === "hospital" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`} value={d.hospital} onChange={(e) => update({ hospital: e.target.value })} />
+                {filled === "hospital" ? <Tick /> : null}
+              </div>
             </label>
             <label className="block text-[22px] font-bold">
               📞 {L("hospitalPhone")}
+              <div className="relative">
               <input
-                className={inputClass}
+                className={`${inputClass} ${filled === "phone" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`}
                 type="tel"
                 inputMode="tel"
                 value={d.phone}
                 onChange={(e) => update({ phone: e.target.value })}
                 autoComplete="tel"
               />
+              {filled === "phone" ? <Tick /> : null}
+              </div>
               {error(missing.phone)}
             </label>
           </>
@@ -620,5 +666,17 @@ export default function Setup({
         </button>
       </form>
     </main>
+  );
+}
+
+/** Green check mark on a field MANJU just filled from her voice. */
+function Tick() {
+  return (
+    <span
+      className="pop absolute right-3 top-1/2 mt-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-600 text-xl font-bold text-white"
+      aria-hidden="true"
+    >
+      ✓
+    </span>
   );
 }
