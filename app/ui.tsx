@@ -127,11 +127,15 @@ export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: 
     none: "bg-white text-gray-400 ring-1 ring-gray-300",
   };
   const mark = { red: "!", amber: "•", done: "✓", none: "" };
+  // Weekday + date ("रवि 29"): numbers are easier than words, and match "29 तारीख़ को बुखार था".
   let fmt: Intl.DateTimeFormat;
+  let dayNum: Intl.DateTimeFormat;
   try {
     fmt = new Intl.DateTimeFormat(lang, { weekday: "short" });
+    dayNum = new Intl.DateTimeFormat(lang, { day: "numeric" });
   } catch {
     fmt = new Intl.DateTimeFormat("en-IN", { weekday: "short" });
+    dayNum = new Intl.DateTimeFormat("en-IN", { day: "numeric" });
   }
   return (
     <Link href={href} className="press block rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5" aria-label={title.en}>
@@ -148,7 +152,10 @@ export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: 
             >
               {mark[d.status]}
             </span>
-            <span className={`text-xs ${d.today ? "font-bold text-brand" : "text-gray-500"}`}>{fmt.format(d.date)}</span>
+            <span className={`flex flex-col items-center leading-tight ${d.today ? "font-bold text-brand" : "text-gray-500"}`}>
+              <span className="text-xs">{fmt.format(d.date)}</span>
+              <span className="text-sm font-semibold">{dayNum.format(d.date)}</span>
+            </span>
           </div>
         ))}
       </div>
