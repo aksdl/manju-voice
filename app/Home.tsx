@@ -19,7 +19,9 @@ import {
   isCarerCheckDue,
   isFinanceOfferDue,
   markCarerCheckDone,
+  isGuideDone,
   isThermometerTipDone,
+  markGuideDone,
   logCallTap,
   logWarning,
   markPatientDied,
@@ -114,6 +116,7 @@ export default function Home({
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
+  const [guide, setGuide] = useState<"mic" | "call" | "report" | "money" | "again" | null>(null); // part being named
   const [typing, setTyping] = useState(false); // "लिखकर बताइए": type the check-in instead
   const [typed, setTyped] = useState("");
   const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
@@ -207,6 +210,13 @@ export default function Home({
       lines.push({ hi: hi.thermometerTip, en: enHints.thermometerTip });
     }
     if (takeDailyQuestionDue()) lines.push({ hi: dailyQuestion, en: fill(enHints.dailyQuestion, varsEn) });
+    // First time on Home: the spoken guide (each part pulses while named), instead of the extras.
+    if (!isGuideDone()) {
+      markGuideDone();
+      speak(lines, () => runGuide());
+      refreshWeek();
+      return;
+    }
     // One gentle extra at most: the money-help offer first; otherwise the weekly "how are you?".
     const offer = isFinanceOfferDue();
     setFinanceOffer(offer);
@@ -220,6 +230,29 @@ export default function Home({
     refreshWeek();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyQuestion]);
+
+  /** The spoken guide: mic → call bar → report → ₹ → "hear again" button, each pulsing while named. */
+  const runGuide = () => {
+    const steps: { part: NonNullable<typeof guide>; line: Line }[] = [
+      { part: "mic", line: { hi: hi.guideMic, en: enHints.guideMic } },
+      { part: "call", line: { hi: hi.guideCall, en: enHints.guideCall } },
+      { part: "report", line: { hi: hi.guideReport, en: enHints.guideReport } },
+      { part: "money", line: { hi: hi.guideMoney, en: enHints.guideMoney } },
+      { part: "again", line: { hi: hi.guideAgain, en: enHints.guideAgain } },
+    ];
+    const go = (i: number) => {
+      if (i >= steps.length) return setGuide(null);
+      setGuide(steps[i].part);
+      // Bring the part being named into view (a tile may be under the call bar).
+      setTimeout(() => document.querySelector(".guide-pulse")?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+      speak(steps[i].line, () => go(i + 1));
+    };
+    go(0);
+  };
+  // Anything else happening (she taps the mic, a readback…): the guide stops highlighting.
+  useEffect(() => {
+    if (phase !== "home") setGuide(null);
+  }, [phase]);
 
   // Stop the mic if the screen goes away.
   useEffect(
@@ -595,6 +628,7 @@ export default function Home({
   };
 
   const toggleMic = () => {
+    setGuide(null);
     setDemoLoaded(false);
     if (listening === "checkin") {
       listener.current?.stop(); // second tap: stop and keep what was heard
@@ -663,6 +697,20 @@ export default function Home({
       <AppHeader
         right={
           <>
+            {/* 🔊 ? — hear the spoken guide again. */}
+            <button
+              type="button"
+              onClick={() => {
+                cancelListening();
+                runGuide();
+              }}
+              aria-label="Explain this screen / यह स्क्रीन समझाइए"
+              className={`press flex min-h-12 items-center gap-1 rounded-full bg-white px-4 text-lg font-bold text-brand shadow-sm ring-1 ring-black/10 ${
+                guide === "again" ? "guide-pulse ring-4 ring-blue-500" : ""
+              }`}
+            >
+              <span aria-hidden="true">🔊</span> ?
+            </button>
             {/* Language: the whole app follows it. Also changes by itself when Sarvam hears another language. */}
             <button
               type="button"
@@ -714,6 +762,7 @@ export default function Home({
           <section className="flex flex-col items-center gap-4 py-3">
             <MicButton
               listening={listening === "checkin"}
+              highlight={guide === "mic"}
               disabled={!canListen}
               onClick={toggleMic}
               label={listening === "checkin" ? enHints.listening : enHints.pressAndSpeak}
@@ -948,8 +997,8 @@ export default function Home({
             <WeekStrip days={week} lang={replyLang} title={{ hi: hiUi.weekTitle, en: ui.weekTitle }} href="/report" />
           ) : null}
           <div className="grid grid-cols-2 gap-3">
-            <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} />
-            <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} />
+            <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />
+            <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} highlight={guide === "money"} />
             {/* Demo profiles only: one tap wipes all entries, and a real caregiver must never lose her record. */}
             {profile.isDemo ? (
               <Tile onClick={loadDemo} icon="🔄" tone="gray" line={{ hi: hiUi.loadDemoButton, en: ui.loadDemoButton }} hints={hints} />
@@ -972,7 +1021,13 @@ export default function Home({
       </footer>
 
       {/* Always within reach, on every Home step: the hospital is one tap away. */}
-      <CallBar href={telHref} onCall={() => logCallTap("home")} line={{ hi: hi.callHospitalButton, en: enHints.callHospitalButton }} hints={hints} />
+      <CallBar
+        href={telHref}
+        onCall={() => logCallTap("home")}
+        line={{ hi: hi.callHospitalButton, en: enHints.callHospitalButton }}
+        hints={hints}
+        highlight={guide === "call"}
+      />
     </main>
   );
 }

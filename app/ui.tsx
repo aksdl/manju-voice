@@ -40,16 +40,18 @@ export function MicButton({
   size = "lg",
   onClick,
   label,
+  highlight = false,
 }: {
   listening: boolean;
   disabled?: boolean;
   size?: "lg" | "md" | "sm";
   onClick: () => void;
   label: string;
+  highlight?: boolean; // the spoken guide is talking about it
 }) {
   const box = size === "lg" ? "h-44 w-44" : size === "md" ? "h-28 w-28" : "h-20 w-20 shrink-0";
   return (
-    <div className={`relative ${box}`}>
+    <div className={`relative rounded-full ${box} ${highlight ? "guide-pulse" : ""}`}>
       {listening ? (
         <>
           <span className="ring bg-red-500/40" aria-hidden="true" />
@@ -171,7 +173,9 @@ export function Tile({
   line,
   hints,
   tone = "blue",
+  highlight = false,
 }: {
+  highlight?: boolean;
   href?: string;
   onClick?: () => void;
   icon: string;
@@ -188,7 +192,9 @@ export function Tile({
       <HindiLine className="text-[19px] font-semibold leading-tight" hi={line.hi} en={line.en} hints={hints} />
     </>
   );
-  const cls = "press flex min-h-24 flex-col items-start gap-2 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-black/5";
+  const cls = `press flex min-h-24 flex-col items-start gap-2 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-black/5 ${
+    highlight ? "guide-pulse ring-4 ring-blue-500" : ""
+  }`;
   return href ? (
     <Link href={href} onClick={onClick} className={cls}>
       {body}
@@ -201,13 +207,27 @@ export function Tile({
 }
 
 /** Always within reach: the Call hospital bar, fixed at the bottom of the screen. */
-export function CallBar({ href, onCall, line, hints }: { href: string; onCall: () => void; line: Line; hints: boolean }) {
+export function CallBar({
+  href,
+  onCall,
+  line,
+  hints,
+  highlight = false,
+}: {
+  href: string;
+  onCall: () => void;
+  line: Line;
+  hints: boolean;
+  highlight?: boolean;
+}) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-paper via-paper/95 to-transparent px-4 pb-4 pt-6 print:hidden">
       <a
         href={href}
         onClick={onCall}
-        className="press mx-auto flex min-h-16 max-w-xl items-center justify-center gap-3 rounded-2xl bg-red-700 px-6 text-center text-[24px] font-bold text-white shadow-[0_12px_30px_-10px_rgba(185,28,28,0.8)]"
+        className={`press mx-auto flex min-h-16 max-w-xl items-center justify-center gap-3 rounded-2xl bg-red-700 px-6 text-center text-[24px] font-bold text-white shadow-[0_12px_30px_-10px_rgba(185,28,28,0.8)] ${
+          highlight ? "guide-pulse ring-4 ring-blue-500" : ""
+        }`}
       >
         <PhoneIcon />
         <HindiLine hi={line.hi} en={line.en} hints={hints} hintClassName="text-red-100" />

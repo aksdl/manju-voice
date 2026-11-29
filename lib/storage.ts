@@ -31,6 +31,7 @@ const KEYS = {
   finance: "manju.finance",
   financeOfferClosed: "manju.financeOfferClosed",
   carerCheckAt: "manju.carerCheckAt",
+  guideDone: "manju.guideDone",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -272,6 +273,7 @@ export function resetFinance(): void {
   write(KEYS.finance, null);
   write(KEYS.financeOfferClosed, false);
   write(KEYS.carerCheckAt, null); // demo: the weekly "how are you?" shows again too
+  write(KEYS.guideDone, false); // demo: the spoken Home guide plays again too
 }
 
 // ---------- "How are you?" for the caregiver (private: never on the doctor report) ----------
@@ -289,4 +291,14 @@ export function isCarerCheckDue(now: Date = new Date()): boolean {
 /** Asked (answered or put off): ask again in a week. Only the date is kept, not her answer. */
 export function markCarerCheckDone(): void {
   write(KEYS.carerCheckAt, new Date().toISOString());
+}
+
+// ---------- Spoken Home guide: once after setup ----------
+
+export function isGuideDone(): boolean {
+  return read<boolean>(KEYS.guideDone, false) === true;
+}
+
+export function markGuideDone(): void {
+  write(KEYS.guideDone, true);
 }

@@ -49,6 +49,12 @@ export const hi = {
   amberWarning: "यह आज ही अस्पताल को बताना ज़रूरी है। आज ही फ़ोन कीजिए।",
   // Spoken after a warning while the 🔊 button pulses (she may not read). The team's wording (30 Nov 2026).
   hearAgain: "दोबारा सुनने के लिए ये बटन दबाएं।",
+  // Spoken guide on Home, once after setup; each part pulses while named. DRAFT (30 Nov 2026).
+  guideMic: "बात बताने के लिए यह नीला बटन दबाकर बोलिए।",
+  guideCall: "किसी भी परेशानी में यह लाल बटन दबाकर अस्पताल को फ़ोन कीजिए।",
+  guideReport: "डॉक्टर के पास जाने से पहले यह बटन दबाइए।",
+  guideMoney: "इलाज के ख़र्च में सरकारी मदद के लिए यह बटन दबाइए।",
+  guideAgain: "यह सब दोबारा सुनने के लिए ऊपर का यह बटन दबाइए।",
   severe: "बहुत ज़्यादा", // "दर्द (बहुत ज़्यादा)"; DRAFT
   // Weekly "how are you?" for the caregiver — gender-neutral. DRAFT for the team's review (29 Nov 2026).
   carerAsk: "{name} जी, अपना भी ध्यान रखिए। आपका मन कैसा है?",
