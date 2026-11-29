@@ -13,7 +13,7 @@ import { matchSchemes, parseAnswer, spoken, type Answer, type FinanceAnswers } f
 import { fill, hi, hiUi } from "@/lib/strings/hi";
 import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import { getReplyLang, HINDI } from "@/lib/lang";
-import { speak, startListening, stopSpeaking, sttSupported, type Listener, type Say } from "@/lib/speech";
+import { SILENCE_SHORT_MS, speak, startListening, stopSpeaking, sttSupported, warmUpVoices, type Listener, type Say } from "@/lib/speech";
 import HindiLine from "../HindiLine";
 import { CallBar, PhoneIcon, StepDots } from "../ui";
 import { logCallTap } from "@/lib/storage";
@@ -58,7 +58,7 @@ export default function HelpPage() {
         },
       },
       // Other languages: Sarvam gives short answers back in English ("I don't know" is understood).
-      { sarvam: getReplyLang() !== HINDI, sttMode: "translate" },
+      { sarvam: getReplyLang() !== HINDI, sttMode: "translate", silenceMs: SILENCE_SHORT_MS },
     );
     if (l) {
       listener.current = l;
@@ -121,7 +121,16 @@ export default function HelpPage() {
 
   // localStorage only exists in the browser: start after the first render.
   useEffect(() => {
-    setProfile(loadProfile());
+    const p = loadProfile();
+    setProfile(p);
+    // The next questions and the results' fixed lines, ready before they are needed (no wait between).
+    const term = p?.patientTerm ?? "";
+    void warmUpVoices([
+      ...financeQuestions.slice(1).map((q) => [{ hi: fill(q.line.hi, { patient: term }), en: fill(q.line.en, { patient: patientTermEn(term) }) }]),
+      [financeUi.resultsSpokenOutro],
+      [financeUi.disclaimer],
+      ...matchSchemes({}).map((s) => [{ hi: spoken(s.title.hi), en: spoken(s.title.en, "en") }]),
+    ]);
     setHints(false); // no English hint lines: the chosen language decides everything
     closeFinanceOffer(); // she opened it: Home stops offering
     const saved = loadFinance();

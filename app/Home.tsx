@@ -29,7 +29,17 @@ import {
   takeDailyQuestionDue,
   type Profile,
 } from "@/lib/storage";
-import { speak, startListening, stopSpeaking, sttSupported, warmUpVoices, type Listener } from "@/lib/speech";
+import {
+  SILENCE_CHECKIN_MS,
+  SILENCE_SHORT_MS,
+  SILENCE_STOP_MS,
+  speak,
+  startListening,
+  stopSpeaking,
+  sttSupported,
+  warmUpVoices,
+  type Listener,
+} from "@/lib/speech";
 import { parseKeywords, parseYesNo } from "@/lib/parser/keywords";
 import { assess, type Level, type WarningReason } from "@/lib/rules";
 import { loadDemoData } from "@/lib/demo";
@@ -49,6 +59,8 @@ import {
   cleanQuestion,
   readbackChips,
   readbackLine,
+  readbackPieces,
+  readbackWarmUp,
   savedLine,
   tapEntry,
   warningHeadlines,
@@ -175,6 +187,15 @@ export default function Home({
       [{ hi: hi.hearAgain, en: enHints.hearAgain }],
       [{ hi: fill(hi.thanks, v), en: fill(enHints.thanks, vEn) }],
       [{ hi: hi.whatIsWrong, en: enHints.whatIsWrong }],
+      // The spoken guide, and the readback pieces ("मैंने समझा:", each item, "सही है?"), so they play at once.
+      [{ hi: hi.guideMic, en: enHints.guideMic }],
+      [{ hi: hi.guideCall, en: enHints.guideCall }],
+      [{ hi: hi.guideReport, en: enHints.guideReport }],
+      [{ hi: hi.guideMoney, en: enHints.guideMoney }],
+      [{ hi: hi.guideAgain, en: enHints.guideAgain }],
+      ...readbackWarmUp().map((l) => [l]),
+      [{ hi: hi.missedDoseAck, en: enHints.missedDoseAck }],
+      [{ hi: hi.notHeard, en: enHints.notHeard }],
     ]);
   }, [replyLang, profile]);
 
@@ -328,7 +349,17 @@ export default function Home({
           heard(purpose, text, error);
         },
       },
-      { sarvam: freeSpeech || otherLanguage, sttMode },
+      {
+        sarvam: freeSpeech || otherLanguage,
+        sttMode,
+        // Wait less after short answers (हाँ / नहीं, a number), so MANJU replies sooner.
+        silenceMs:
+          purpose === "checkin" || purpose === "correction"
+            ? SILENCE_CHECKIN_MS
+            : purpose === "readbackAnswer" || purpose === "tempAnswer" || purpose === "questionAnswer"
+              ? SILENCE_SHORT_MS
+              : SILENCE_STOP_MS, // a number, "since when", her question: she may pause to think
+      },
     );
     if (!l) {
       // No speech recognition at all → disable the mic (tap buttons show). A one-off failed start → she can tap again.
@@ -473,7 +504,7 @@ export default function Home({
     setMessage(null);
     setAskedWhatIsWrong(false);
     setPhase("readback");
-    speak(readbackLine(d.entry), () => listen("readbackAnswer"));
+    speak(readbackPieces(d.entry), () => listen("readbackAnswer")); // cached pieces: plays at once
   };
 
   const answerNumber = (text: string) => {

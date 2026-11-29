@@ -113,28 +113,15 @@ function stopAudio(): void {
   }
 }
 
-/** Play Sarvam's voice. Resolves true if it started playing (finish() runs when it ends). */
-/** Lines grouped into pieces of at most `max` characters (a single longer line is its own piece). */
-function chunks(lines: string[], max: number): string[] {
-  const out: string[] = [];
-  let cur = "";
-  for (const l of lines) {
-    if (cur && (cur + " " + l).length > max) {
-      out.push(cur);
-      cur = l;
-    } else cur = cur ? `${cur} ${l}` : l;
-  }
-  if (cur) out.push(cur);
-  return out;
-}
-
 /**
- * Play Sarvam's voice. Resolves true if it started playing (finish() runs when the last part ends).
- * Long text (e.g. the spoken report) is played as several parts, each within Sarvam's limit.
+ * Play Sarvam's voice. Resolves true if it started playing (finish() runs when the last line ends).
+ * One audio per line: each line is cached on its own (fixed lines are ready in advance, see
+ * warmUpVoices), and a short first line starts sooner than one long text would.
  */
 async function playSarvam(lines: string[], languageCode: ReplyLang, gen: number, finish: () => void): Promise<boolean> {
   if (!sarvamOn) return false;
-  const parts = chunks(lines, SARVAM_TTS_MAX_CHARS);
+  const parts = lines.filter((l) => l.trim() !== "");
+  if (parts.length === 0) return false;
   if (parts.some((p) => p.length > SARVAM_TTS_MAX_CHARS)) return false;
   const urls = parts.map((p) => sarvamAudio(p, languageCode)); // fetch all parts at once
   const first = await urls[0];
@@ -286,8 +273,7 @@ export async function warmUpVoices(groups: Say[][]): Promise<void> {
     const items = group.map((l): SayLine => (typeof l === "string" ? { hi: l } : l));
     const lines = to === HINDI ? items.map((l) => l.hi) : await inAppLanguage(items, to);
     if (!lines) continue;
-    const text = lines.join(" ");
-    if (text.length <= SARVAM_TTS_MAX_CHARS) await sarvamAudio(text, to);
+    for (const line of lines) if (line.length <= SARVAM_TTS_MAX_CHARS) await sarvamAudio(line, to);
   }
 }
 
@@ -373,7 +359,10 @@ export function sttSupported(): boolean {
 
 const CHROME_LANGS = new Set<string>(["hi-IN", "en-IN", "bn-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN"]);
 
-export const SILENCE_STOP_MS = 2000; // stop ~2 s after she stops talking
+export const SILENCE_STOP_MS = 2000; // stop ~2 s after she stops talking (default)
+/** Shorter waits where the answer is short, so MANJU replies sooner. */
+export const SILENCE_CHECKIN_MS = 1500; // a check-in: a few seconds of everyday talk
+export const SILENCE_SHORT_MS = 1000; // हाँ / नहीं, a number
 export const HARD_STOP_MS = 60_000; // never record more than 60 s
 const SARVAM_HARD_STOP_MS = 28_000; // Sarvam takes at most 30 s of audio per request
 const NO_SPEECH_STOP_MS = 8000; // nothing at all heard
@@ -483,7 +472,13 @@ export type SttMode = "transcribe" | "translate";
  */
 export function startListening(
   handlers: ListenHandlers,
-  options: { sarvam?: boolean; sttMode?: SttMode; detectLanguage?: boolean; forceLanguage?: boolean } = {},
+  options: {
+    sarvam?: boolean;
+    sttMode?: SttMode;
+    detectLanguage?: boolean;
+    forceLanguage?: boolean;
+    silenceMs?: number; // stop this long after she stops talking (default SILENCE_STOP_MS)
+  } = {},
 ): Listener | null {
   const Ctor = getRecognitionCtor();
   if (!Ctor) return null;
@@ -542,7 +537,7 @@ export function startListening(
     finalText = tidy(f);
     interimText = tidy(i);
     handlers.onUpdate(finalText, interimText);
-    armSilenceTimer(SILENCE_STOP_MS);
+    armSilenceTimer(options.silenceMs ?? SILENCE_STOP_MS);
   };
 
   rec.onerror = (e) => {

@@ -164,6 +164,40 @@ export function readbackLine(entry: ParsedEntry): { hi: string; en: string } {
   };
 }
 
+/**
+ * The readback as SPOKEN pieces: "मैंने समझा:", each item, "सही है?" — the same words as readbackLine,
+ * split at {items}. Each piece is its own cached audio, so a readback plays at once instead of
+ * waiting for a new voice for the whole sentence.
+ */
+export function readbackPieces(entry: ParsedEntry): { hi: string; en: string }[] {
+  const hiItems = items(entry, readbackLabels);
+  const enItems = items(entry, enReadbackLabels);
+  return [readbackStart, ...hiItems.map((h, i) => ({ hi: h, en: enItems[i] ?? h })), readbackEnd];
+}
+
+const splitAtItems = (template: string) => {
+  const [start, end] = template.split("{items}");
+  return { start: start.trim(), end: end.replace(/^[।.]\s*/, "").trim() };
+};
+const hiParts = splitAtItems(hi.readback);
+const enParts = splitAtItems(enHints.readback);
+const readbackStart = { hi: hiParts.start, en: enParts.start }; // "मैंने समझा:"
+const readbackEnd = { hi: hiParts.end, en: enParts.end }; // "सही है?"
+
+/** Readback pieces worth preparing in advance: start, end and the everyday item labels (counts 1–10). */
+export function readbackWarmUp(): { hi: string; en: string }[] {
+  const L = readbackLabels;
+  const E = enReadbackLabels;
+  const out = [readbackStart, readbackEnd];
+  for (const k of Object.keys(L) as (keyof typeof L)[]) {
+    if (/\{\w+\}/.test(L[k])) continue; // labels with a value come below
+    out.push({ hi: L[k], en: E[k] });
+  }
+  for (let n = 1; n <= 10; n++) out.push({ hi: fill(L.vomitingCount, { n }), en: fill(E.vomitingCount, { n }) });
+  out.push({ hi: withoutBracket(L.missedDose), en: withoutBracket(E.missedDose) });
+  return out;
+}
+
 export type Line = { hi: string; en: string };
 
 function vars(profile: Profile) {

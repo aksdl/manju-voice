@@ -14,7 +14,18 @@ import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import { DEMO_PROFILE } from "@/lib/demo";
 import type { Profile } from "@/lib/storage";
 import { ENGLISH, getReplyLang, HINDI, REPLY_LANGS, setReplyLang, translate, useT, type ReplyLang } from "@/lib/lang";
-import { checkSarvam, sarvamReady, speak, speakEach, startListening, stopSpeaking, warmUpEach, type Listener } from "@/lib/speech";
+import {
+  checkSarvam,
+  SILENCE_SHORT_MS,
+  sarvamReady,
+  speak,
+  speakEach,
+  startListening,
+  stopSpeaking,
+  warmUpEach,
+  warmUpVoices,
+  type Listener,
+} from "@/lib/speech";
 import { normalize, parseYesNo } from "@/lib/parser/keywords";
 import { extractHospital, extractName, extractPhone, extractTerm, parseGender, spokenDigits } from "@/lib/setupVoice";
 import HindiLine from "./HindiLine";
@@ -202,6 +213,8 @@ export default function Setup({
     setSaying(null);
     setReplyLang(l);
     ask("name");
+    // The next questions, ready in her language before they are needed (no wait between questions).
+    void warmUpVoices((["term", "gender", "hospital", "phone"] as const).map((k) => [QUESTION[k]]));
   };
 
   // Number keys work too (1–9; 7 = more).
@@ -259,6 +272,7 @@ export default function Setup({
         sarvam: canDetectRef.current,
         sttMode: q === "confirm" && getReplyLang() !== HINDI ? "translate" : "transcribe",
         forceLanguage: q !== "confirm", // answers written in her chosen language ("आकाश", never "Akash")
+        silenceMs: q === "confirm" || q === "gender" ? SILENCE_SHORT_MS : undefined,
       },
     );
     if (l) {
