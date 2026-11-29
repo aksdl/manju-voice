@@ -88,7 +88,7 @@ export default function SourcesPage() {
       </p>
 
       <h2 className={h2}>Help with costs (पैसों की मदद)</h2>
-      <p>Information only — the hospital&apos;s Ayushman Mitra or social worker confirms eligibility. Checked on 29 Nov 2026.</p>
+      <p>Information only — the hospital&apos;s Ayushman Mitra or social worker confirms eligibility. Checked on 29–30 Nov 2026. Fundraising platforms are listed alphabetically, as information, not a recommendation.</p>
       <ul className="mt-1 list-disc pl-6">
         {schemes.map((s) => (
           <li key={s.id}>
@@ -96,6 +96,14 @@ export default function SourcesPage() {
             <a href={s.source!.url} target="_blank" rel="noopener noreferrer" className={a}>
               {s.source!.name}
             </a>
+            {(s.more ?? []).map((m) => (
+              <span key={m.url}>
+                {" · "}
+                <a href={m.url} target="_blank" rel="noopener noreferrer" className={a}>
+                  {m.name}
+                </a>
+              </span>
+            ))}
           </li>
         ))}
       </ul>

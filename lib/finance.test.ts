@@ -35,11 +35,19 @@ test("Cancer Patient Fund: ration card (or don't know), and no government job", 
   assert.ok(!ids({ ration: "no", govtJob: "no" }).includes("hmcpf"));
 });
 
-test("train concession, Jan Aushadhi and the social worker are always shown", () => {
+test("train concession, Jan Aushadhi, the social worker and fundraising are always shown; fundraising last", () => {
   for (const a of [{}, { card: "yes" as const, ration: "no" as const, age70: "no" as const, govtJob: "yes" as const }]) {
     const list = ids(a);
-    for (const id of ["railway", "janAushadhi", "socialWorker"]) assert.ok(list.includes(id), id);
+    for (const id of ["railway", "janAushadhi", "socialWorker", "fundraising"]) assert.ok(list.includes(id), id);
+    assert.equal(list[list.length - 1], "fundraising");
   }
+});
+
+test("Indian Cancer Society fund: shown unless someone has a government job; before the social worker", () => {
+  const list = ids({ ration: "yes", govtJob: "no" });
+  assert.ok(list.includes("icsCureFund"));
+  assert.ok(list.indexOf("icsCureFund") < list.indexOf("socialWorker"));
+  assert.ok(!ids({ govtJob: "yes" }).includes("icsCureFund"));
 });
 
 test("spoken version: no abbreviations, 70+ in words, helpline digit by digit, a pause at the end", async () => {

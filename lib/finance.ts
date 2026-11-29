@@ -46,6 +46,9 @@ export function matchSchemes(a: FinanceAnswers): SchemeCard[] {
   // not for government employees.
   if (maybe(a.ration) && a.govtJob !== "yes") out.push(SCHEMES.hmcpf);
   if (a.card !== "yes" && maybe(a.ration)) out.push(SCHEMES.stateScheme);
-  out.push(SCHEMES.railway, SCHEMES.janAushadhi, SCHEMES.socialWorker); // for everyone
+  out.push(SCHEMES.railway, SCHEMES.janAushadhi); // for everyone
+  // A cancer charity's treatment fund (income limit stated on the card); not for government employees' families.
+  if (a.govtJob !== "yes") out.push(SCHEMES.icsCureFund);
+  out.push(SCHEMES.socialWorker, SCHEMES.fundraising); // her own fundraising: always, and always last
   return out;
 }

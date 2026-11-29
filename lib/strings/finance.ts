@@ -55,6 +55,7 @@ export type SchemeCard = {
   where: Line;
   source: { name: string; url: string } | null;
   call?: string; // a helpline she can call with one tap (e.g. 14555)
+  more?: { name: string; url: string }[]; // further sources (listed on the Sources page)
 };
 
 export const SCHEMES: Record<string, SchemeCard> = {
@@ -152,6 +153,25 @@ export const SCHEMES: Record<string, SchemeCard> = {
       url: "https://pharma-dept.gov.in/sites/default/files/Website%20updation%202022%20PMBJP-1.pdf",
     },
   },
+  // Checked on 30 Nov 2026 on the Indian Cancer Society's own page: "Maximum sanction Rs 5 lakhs",
+  // "Family income should not exceed Rs 4 lakh per year", "treated at ICS empanelled hospital only"
+  // (the list includes Tata Memorial, Mumbai and Homi Bhabha Cancer Hospital, Varanasi). Helpline from its site.
+  // Hindi DRAFT (approved by the user as a draft, 30 Nov 2026).
+  icsCureFund: {
+    id: "icsCureFund",
+    title: { hi: "इंडियन कैंसर सोसाइटी — कैंसर क्योर फ़ंड", en: "Indian Cancer Society — Cancer Cure Fund" },
+    gives: {
+      hi: "जिन परिवारों की सालाना आमदनी 4 लाख रुपये तक है, उन्हें कीमो, रेडिएशन और ऑपरेशन के लिए 5 लाख रुपये तक की मदद मिल सकती है।",
+      en: "Families earning up to ₹4 lakh a year may get up to ₹5 lakh for chemotherapy, radiation and surgery.",
+    },
+    bring: null,
+    where: {
+      hi: "यह मदद सिर्फ़ उनसे जुड़े अस्पतालों में मिलती है, जैसे टाटा मेमोरियल, और वाराणसी का होमी भाभा कैंसर अस्पताल। अपने अस्पताल के सोशल वर्कर से पूछिए।",
+      en: "Only at its partner hospitals, such as Tata Memorial and Homi Bhabha Cancer Hospital, Varanasi. Ask your hospital's social worker.",
+    },
+    source: { name: "Indian Cancer Society — Cancer Cure Fund", url: "https://www.indiancancersociety.org/what-do-we-do/cancer-cure" },
+    call: "1800-22-1951",
+  },
   socialWorker: {
     id: "socialWorker",
     title: { hi: "अस्पताल के सोशल वर्कर", en: "The hospital's social worker" },
@@ -159,5 +179,26 @@ export const SCHEMES: Record<string, SchemeCard> = {
     bring: null,
     where: { hi: "अस्पताल में मेडिकल सोशल वर्कर या आयुष्मान मित्र से मिलिए।", en: "Meet the medical social worker or the Ayushman Mitra at the hospital." },
     source: null,
+  },
+  // Shown last: a family's own fundraising, after every scheme. Three well-known platforms, alphabetical,
+  // no recommendation. Each says it charges no platform fee on medical fundraisers (payment charges still
+  // apply; some sell paid plans) — checked 30 Nov 2026. Hindi DRAFT (approved by the user as a draft).
+  fundraising: {
+    id: "fundraising",
+    title: { hi: "ऑनलाइन चंदा जुटाना", en: "Online fundraising" },
+    gives: {
+      hi: "इम्पैक्टगुरु, केटो और मिलाप जैसी वेबसाइट पर इलाज के लिए लोगों से पैसे जुटाए जा सकते हैं। इसमें मरीज़ की बीमारी और फ़ोटो सबके सामने आती है।",
+      en: "Websites like ImpactGuru, Ketto and Milaap let you raise money from people for treatment. The patient's illness and photos become public.",
+    },
+    bring: { hi: "अस्पताल से इलाज के ख़र्च का अनुमान और मेडिकल रिपोर्ट", en: "The hospital's cost estimate and medical reports" },
+    where: {
+      hi: "अस्पताल के सोशल वर्कर से मदद लीजिए। शुरू करने के लिए किसी एजेंट को पैसे मत दीजिए, और पहले शुल्क की जानकारी ले लीजिए।",
+      en: "Ask the hospital's social worker for help. Never pay an agent to start one, and check the fees first.",
+    },
+    source: { name: "ImpactGuru — medical fundraising", url: "https://www.impactguru.com/medical-fundraising" },
+    more: [
+      { name: "Ketto — zero platform fee model", url: "https://customerhappiness.ketto.org/portal/en/kb/articles/how-does-ketto-s-zero-platform-fee-model-work-7-8-2021" },
+      { name: "Milaap — medical fundraiser", url: "https://crowdfunding.milaap.org/medical-fundraiser/" },
+    ],
   },
 };

@@ -246,6 +246,14 @@ export default function HelpPage() {
                         <a href={s.source.url} target="_blank" rel="noopener noreferrer" className="underline">
                           {s.source.name}
                         </a>
+                        {(s.more ?? []).map((m) => (
+                          <span key={m.url}>
+                            {" · "}
+                            <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline">
+                              {m.name}
+                            </a>
+                          </span>
+                        ))}
                       </p>
                     ) : null}
                   </div>
