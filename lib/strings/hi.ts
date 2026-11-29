@@ -41,6 +41,10 @@ export const hi = {
   notUnderstood: "मैं ठीक से समझ नहीं पाई। दोबारा बोलिए, या नीचे बटन दबाइए।",
   // After dontKnow: offer to save her question for the doctor (approved by the team, 29 Nov 2026).
   askSaveQuestion: "क्या यह सवाल डॉक्टर के लिए लिख लूँ?",
+  // Her question read back word for word before it is saved (she may not read). DRAFT (30 Nov 2026).
+  questionReadback: "मैं डॉक्टर के लिए यह सवाल लिखूँगी: {q} सही है?",
+  sayQuestionAgain: "ठीक है, सवाल दोबारा बोलिए।",
+  dontSave: "रहने दीजिए",
   // Amber (UKONS "review within 24 hours"). DRAFT by Claude Code, for the team's review (29 Nov 2026).
   amberWarning: "यह आज ही अस्पताल को बताना ज़रूरी है। आज ही फ़ोन कीजिए।",
   // Spoken after a warning while the 🔊 button pulses (she may not read). The team's wording (30 Nov 2026).

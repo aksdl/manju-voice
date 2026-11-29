@@ -57,6 +57,18 @@ export async function parseText(
   return parseKeywords(text, { patientTerm });
 }
 
+const ASK_PREFIX = /^\s*(डॉक्टर|डाक्टर|doctor)?\s*(से|sahab|साहब)?\s*(ये|यह)?\s*(पूछना|पूछनी|पूछ)\s*(है|था|थी|हैं)?\s*(कि)?\s*|^\s*(i\s+)?(want|have|need)\s+to\s+ask\s+(the\s+)?doctor\s*(that|if|whether)?\s*/i;
+
+/**
+ * Her question as it goes on the report: her own words, without a leading "डॉक्टर से पूछना है कि"
+ * ("I have to ask the doctor that"), ending with "?".
+ */
+export function cleanQuestion(text: string): string {
+  const q = text.replace(ASK_PREFIX, "").trim().replace(/[।.]+$/, "");
+  const out = q || text.trim();
+  return /[?？]$/.test(out) ? out : `${out}?`;
+}
+
 /** The entry for one tap button (when speaking did not work). Her "words" are the button label. */
 export function tapEntry(name: SymptomName, label: string): ParsedEntry {
   return {

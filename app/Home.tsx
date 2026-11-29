@@ -44,6 +44,7 @@ import {
   hasItems,
   parseText,
   questionLine,
+  cleanQuestion,
   readbackChips,
   readbackLine,
   savedLine,
@@ -77,7 +78,8 @@ type ListenFor =
   | "tempAnswer" // हाँ / नहीं (or a new number) to "{n} डिग्री बुखार, सही है?"
   | "number" // the thermometer number
   | "since" // how long the diarrhoea has lasted
-  | "questionAnswer"; // हाँ / नहीं to "क्या यह सवाल डॉक्टर के लिए लिख लूँ?"
+  | "questionAnswer" // हाँ / नहीं to "मैं डॉक्टर के लिए यह सवाल लिखूँगी: … सही है?"
+  | "questionRetell"; // she says her question again
 type Asking = { q: Question; line: Line };
 type Tone = "ok" | "info" | "warn";
 type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string; level: Level; escalated: boolean };
@@ -253,11 +255,12 @@ export default function Home({
     const id = listenId.current;
     // Free speech (her check-in, a correction, "since when") goes to Sarvam when its key is set,
     // so she can speak any Indian language. Short answers (हाँ / नहीं, a number) stay with Chrome.
-    const freeSpeech = purpose === "checkin" || purpose === "correction" || purpose === "since";
+    const freeSpeech = purpose === "checkin" || purpose === "correction" || purpose === "since" || purpose === "questionRetell";
     // In another language, her short answers (हाँ / नहीं, a number, "since when") also go to Sarvam,
     // which gives them back in English — our yes/no, number and "since" readers know English words.
     const otherLanguage = getReplyLang() !== HINDI;
-    const sttMode = purpose === "checkin" || purpose === "correction" || !otherLanguage ? "transcribe" : "translate";
+    const sttMode =
+      purpose === "checkin" || purpose === "correction" || purpose === "questionRetell" || !otherLanguage ? "transcribe" : "translate";
     let showedThinking = false;
     const l = startListening(
       {
@@ -329,10 +332,14 @@ export default function Home({
         return answerNumber(text); // silence too: never stuck on a question
       case "since":
         return answerSince(text);
+      case "questionRetell": {
+        if (text) setQuestion(cleanQuestion(text));
+        return confirmQuestion(false); // read it back again (or the same one, if she said nothing)
+      }
       case "questionAnswer": {
         const answer = text ? parseYesNo(text) : null;
         if (answer === "yes") saveQuestion();
-        else if (answer === "no") dropQuestion();
+        else if (answer === "no") retellQuestion();
         return; // nothing clear: the हाँ / नहीं buttons are still there
       }
     }
@@ -385,16 +392,10 @@ export default function Home({
     }
     setPhase("home");
     if (entry.isQuestion) {
-      // Never answer, never name or suggest a medicine. Offer to write the question down for the doctor.
-      setQuestion(text);
-      setPhase("question");
-      speak(
-        [
-          { hi: hi.dontKnow, en: enHints.dontKnow },
-          { hi: hi.askSaveQuestion, en: enHints.askSaveQuestion },
-        ],
-        () => listen("questionAnswer"),
-      );
+      // Never answer, never name or suggest a medicine. Offer to write the question down for the doctor,
+      // reading back exactly what will be written (she may not read).
+      setQuestion(cleanQuestion(text));
+      confirmQuestion(true);
     } else if (entry.generallyUnwell) {
       // "आज तबीयत ठीक नहीं है": a real answer, just not specific. Ask what the trouble is,
       // show the tap buttons, and open the mic for her answer. Nothing is saved yet.
@@ -530,6 +531,23 @@ export default function Home({
   };
 
   /** हाँ: her question goes on the doctor report, in her words. */
+  /** "मैं डॉक्टर के लिए यह सवाल लिखूँगी: … सही है?" — first time after "यह मुझे नहीं पता…". */
+  const questionReadbackLine = (q: string) => ({ hi: fill(hi.questionReadback, { q }), en: fill(enHints.questionReadback, { q }) });
+  const confirmQuestion = (first: boolean) => {
+    const q = questionRef.current;
+    if (!q) return;
+    setPhase("question");
+    const lines = first ? [{ hi: hi.dontKnow, en: enHints.dontKnow }, questionReadbackLine(q)] : [questionReadbackLine(q)];
+    speak(lines, () => listen("questionAnswer"));
+  };
+
+  /** नहीं: "ठीक है, सवाल दोबारा बोलिए।" and listen for the question again. */
+  const retellQuestion = () => {
+    if (!questionRef.current) return;
+    cancelListening();
+    speak({ hi: hi.sayQuestionAgain, en: enHints.sayQuestionAgain }, () => listen("questionRetell"));
+  };
+
   const saveQuestion = () => {
     const q = questionRef.current;
     if (!q) return; // double tap
@@ -769,14 +787,21 @@ export default function Home({
       {phase === "question" && question ? (
         <>
           <Readback
-            line={{ hi: `${hi.dontKnow} ${hi.askSaveQuestion}`, en: `${enHints.dontKnow} ${enHints.askSaveQuestion}` }}
-            chips={[{ icon: "❓", hi: question, en: "" }]}
+            line={questionReadbackLine(question)}
+            chips={[{ icon: "❓", hi: question, en: question }]}
             transcript={null}
             askedWhatIsWrong={false}
             hints={hints}
             onYes={saveQuestion}
-            onNo={dropQuestion}
+            onNo={retellQuestion}
           />
+          <button
+            type="button"
+            onClick={dropQuestion}
+            className="press mx-auto min-h-12 rounded-full bg-white px-6 text-lg font-semibold text-gray-700 shadow-sm ring-1 ring-black/10"
+          >
+            <HindiLine hi={hi.dontSave} en={enHints.dontSave} hints={hints} />
+          </button>
           {listeningLine}
           {liveTranscript}
         </>
