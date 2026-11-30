@@ -7,6 +7,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { detectCommand } from "@/lib/parser/commands";
 import { closeFinanceOffer, clearFinance, loadFinance, loadProfile, loadSettings, saveFinance, type Profile } from "@/lib/storage";
 import { financeQuestions, financeUi, type Line, type SchemeCard } from "@/lib/strings/finance";
 import { matchSchemes, parseAnswer, spoken, type Answer, type FinanceAnswers } from "@/lib/finance";
@@ -21,6 +23,7 @@ import { logCallTap } from "@/lib/storage";
 type Step = "loading" | number | "results";
 
 export default function HelpPage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [open, setOpen] = useState<string | null>(null); // the card whose details are shown
   const [hints, setHints] = useState(false);
@@ -53,7 +56,15 @@ export default function HelpPage() {
           listener.current = null;
           setListening(false);
           if (stepRef.current !== i) return;
+          // "वापस", "रहने दो", "फिर से बोलिए", "रिपोर्ट दिखाओ", "अस्पताल को फ़ोन" … (a real yes / no / don't know wins).
           const a = text ? parseAnswer(text) : null;
+          const cmd = !a && text ? detectCommand(text) : null;
+          if (cmd) {
+            if (cmd.kind === "home" || cmd.kind === "cancel") return leave("/");
+            if (cmd.kind === "report") return leave("/report");
+            if (cmd.kind === "call") return speak({ hi: hi.callNow, en: enHints.callNow });
+            return ask(i); // repeat / help / anything else: ask this question again
+          }
           if (a) answer(i, a); // unclear or silence: she can tap
         },
       },
@@ -64,6 +75,12 @@ export default function HelpPage() {
       listener.current = l;
       setListening(true);
     }
+  };
+
+  const leave = (to: string) => {
+    stopListening();
+    stopSpeaking();
+    router.push(to);
   };
 
   const ask = (i: number, first = false) => {

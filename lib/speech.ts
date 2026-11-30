@@ -260,6 +260,7 @@ export function speak(lines: Say | Say[], onDone?: () => void): void {
   const list = (Array.isArray(lines) ? lines : [lines])
     .map((l): SayLine => (typeof l === "string" ? { hi: l } : l))
     .filter((l) => l.hi.trim() !== "");
+  if (list.length > 0) lastSpoken = list;
   if (typeof window === "undefined" || list.length === 0 || (!ttsSupported() && !sarvamOn)) {
     if (onDone) setTimeout(() => gen === generation && onDone(), 0);
     return;
@@ -353,6 +354,15 @@ export function speakEach(
 export async function warmUpEach(items: { text: string; lang: ReplyLang }[]): Promise<void> {
   if (!(await checkSarvam())) return;
   await Promise.all(items.map(({ text, lang }) => sarvamAudio(text, lang))); // all at once: ready sooner
+}
+
+let lastSpoken: SayLine[] | null = null;
+
+/** "फिर से बोलिए": say MANJU's last lines again (false if nothing was said yet). */
+export function repeatLast(onDone?: () => void): boolean {
+  if (!lastSpoken) return false;
+  speak(lastSpoken, onDone);
+  return true;
 }
 
 export function stopSpeaking(): void {

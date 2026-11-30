@@ -8,6 +8,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { detectCommand, type Command } from "@/lib/parser/commands";
 import { fill, hi, hiUi } from "@/lib/strings/hi";
 import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
@@ -34,6 +36,8 @@ import {
   SILENCE_CHECKIN_MS,
   SILENCE_SHORT_MS,
   SILENCE_STOP_MS,
+  repeatLast,
+  sarvamReady,
   speak,
   startListening,
   stopSpeaking,
@@ -70,7 +74,7 @@ import {
   type Line,
 } from "@/lib/checkin";
 import type { SymptomName } from "@/lib/parser/types";
-import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang } from "@/lib/lang";
+import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang, type ReplyLang } from "@/lib/lang";
 import { financeUi } from "@/lib/strings/finance";
 import { ESCALATION, ruleInfo } from "@/lib/sources";
 import HindiLine, { InlineLine } from "./HindiLine";
@@ -130,6 +134,7 @@ export default function Home({
   onHintsChange: (on: boolean) => void;
   onPatientDied: () => void;
 }) {
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("home");
   const [showTip, setShowTip] = useState(false);
   const [canListen, setCanListen] = useState(true);
@@ -404,10 +409,74 @@ export default function Home({
     setListening(purpose);
   };
 
+  // ---------- Voice commands: "मुझे वापस ले जाइए", "रहने दो", "फिर से बोलिए", "मदद", "अस्पताल को फ़ोन" … ----------
+
+  /** Back to Home from anywhere: whatever was half-done is dropped (nothing is saved). */
+  const goHome = (prompt = true) => {
+    cancelListening();
+    setDraft(null);
+    setAsking(null);
+    setQuestion(null);
+    setAskedWhatIsWrong(false);
+    setTyping(false);
+    setMessage(null);
+    setPhase("home");
+    if (prompt) speak({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
+  };
+
+  /** A spoken (or typed) command. True if it was one (then it is not read as a check-in or an answer). */
+  const runCommand = (cmd: Command, purpose: ListenFor): boolean => {
+    switch (cmd.kind) {
+      case "home":
+      case "cancel":
+        goHome();
+        return true;
+      case "repeat": {
+        // Say the last line again; if it was a question, listen for her answer again.
+        const asks = purpose !== "checkin" && purpose !== "correction" && purpose !== "questionRetell";
+        if (!repeatLast(asks ? () => listen(purpose) : undefined)) speak({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
+        return true;
+      }
+      case "help":
+        goHome(false);
+        runGuide();
+        return true;
+      case "call":
+        // A browser cannot dial without her tap: the red Call button pulses while MANJU says to call.
+        setGuide("call");
+        speak({ hi: hi.callNow, en: enHints.callNow }, () => setGuide(null));
+        return true;
+      case "report":
+        goHome(false);
+        stopSpeaking();
+        router.push("/report");
+        return true;
+      case "money":
+        goHome(false);
+        stopSpeaking();
+        router.push("/help");
+        return true;
+      case "language": {
+        const l = cmd.lang as ReplyLang | null;
+        if (l && (l === HINDI || l === ENGLISH || sarvamReady())) {
+          setReplyLang(l);
+          speak({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak }); // heard in the new language
+        } else {
+          setPickingLang(true); // she chooses on screen
+        }
+        return true;
+      }
+    }
+  };
+
   const heard = (purpose: ListenFor, text: string, error: string | null) => {
     // Chrome blocked the mic (permission denied, or the page is not on localhost / HTTPS).
     if (!text && error === "not-allowed") setMicBlocked(true);
     else if (text) setMicBlocked(false); // she allowed it after all
+
+    // "मुझे वापस ले जाइए", "रहने दो", "फिर से बोलिए" … work wherever MANJU is listening.
+    const cmd = text ? detectCommand(text) : null;
+    if (cmd && runCommand(cmd, purpose)) return;
 
     switch (purpose) {
       case "readbackAnswer": {
@@ -882,6 +951,8 @@ export default function Home({
                   setTyped("");
                   setTyping(false);
                   cancelListening();
+                  const cmd = detectCommand(text);
+                  if (cmd && runCommand(cmd, "checkin")) return;
                   void understand(text, "checkin");
                 }}
               >
