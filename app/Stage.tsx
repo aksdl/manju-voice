@@ -120,9 +120,9 @@ export default function Stage({ children }: { children: ReactNode }) {
         </div>
         <p className="mt-6 text-sm font-bold uppercase tracking-widest text-brand">India runs on voice · Healthcare at home</p>
         <h1 className="mt-2 text-[32px] font-extrabold leading-[1.08] text-ink">
-          Speak for ten seconds a day.
+          Speak a few seconds a day.
           <br />
-          <span className="text-brand">The doctor hears all three weeks.</span>
+          <span className="text-brand">The doctor sees the whole story.</span>
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-gray-600">This is MANJU on a caregiver&apos;s phone. Try it the way they would — by voice.</p>
 
@@ -192,9 +192,9 @@ function About({ onOpen }: { onOpen: () => void }) {
         <div>
           <p className="text-sm font-bold uppercase tracking-widest text-brand">India runs on voice · Healthcare at home</p>
           <h1 className="mt-3 text-[60px] font-extrabold leading-[1.04] text-ink">
-            Speak for ten seconds a day.
+            Speak a few seconds a day.
             <br />
-            <span className="text-brand">The doctor hears all three weeks.</span>
+            <span className="text-brand">The doctor sees the whole story.</span>
           </h1>
           <p className="mt-6 text-xl leading-relaxed text-gray-700">
             MANJU turns a caregiver&apos;s voice — in their own language — into a safe daily record and a one-page note
