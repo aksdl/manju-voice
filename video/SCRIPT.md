@@ -21,7 +21,25 @@ You record your screen and your voice at the same time, on the live link, in **�
 
 ---
 
-## The take (target 2:45)
+## Record it in 6 short clips (easier)
+
+Keep **the same Incognito window open** for all clips (the demo data stays). Each clip: **Win + Alt + R** to
+start, do the steps, **Win + Alt + R** to stop. If a clip goes wrong, just record that clip again.
+Rename the files in **Videos\Captures** to `clip1.mp4` … `clip6.mp4` (or tell me which is which).
+
+| Clip | Steps in the table below | Starts on | Ends on |
+|---|---|---|---|
+| **clip1** | 1 – 3 | The language menu (fresh Incognito window, Phone view) | Home, right after "Try the demo" |
+| **clip2** | 4 – 6 | Home (click the mic first) | Back on Home after the yellow screen |
+| **clip3** | 7 – 9 | Home | Back on Home after the red screen |
+| **clip4** | 10 – 11 | Home | Home, back in Hindi |
+| **clip5** | 12 | Home → the report | The report, scrolled down |
+| **clip6** | 13 – 14 | The report → पैसों की मदद | The help cards, after your last line |
+
+To redo **clip1**: close the Incognito window, open a new one, go to the link, F11, click 📱 Phone view.
+I'll join the six clips, cut dead air, add a title card and an end card, and check the total is under 3:00.
+
+## The steps (target 2:45 in total)
 
 | # | Time | Do (click) | Say (English narration) / Speak to MANJU (Hindi) |
 |---|---|---|---|
