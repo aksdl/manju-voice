@@ -10,12 +10,65 @@ import { normalize } from "./parser/keywords.ts";
 const clean = (w: string) => normalize(w).replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, "");
 const words = (text: string) => text.split(/[\s,।॥.!?]+/).filter(Boolean);
 
+/**
+ * She said it twice, or the start was cut off: "काश आकाश" → "आकाश", "आकाश आकाश" → "आकाश".
+ * A word is dropped when the next word repeats it or ends with it (a clipped first try).
+ */
+export function dropRepeats(ws: string[]): string[] {
+  const out: string[] = [];
+  ws.forEach((w, i) => {
+    const next = ws[i + 1];
+    const a = clean(w);
+    const b = next ? clean(next) : "";
+    if (b && (a === b || (a.length >= 2 && b.length > a.length && (b.endsWith(a) || b.startsWith(a))))) return;
+    out.push(w);
+  });
+  return out;
+}
+
 /** Drop filler words; keep her words in their original spelling. */
 function strip(text: string, fillers: Set<string>, max: number): string {
-  const kept = words(text).filter((w) => !fillers.has(clean(w)) && clean(w) !== "");
+  const kept = dropRepeats(words(text).filter((w) => !fillers.has(clean(w)) && clean(w) !== ""));
   return kept.slice(0, max).join(" ").trim();
 }
-const set = (list: string[]) => new Set(list.map(normalize));
+
+// Words people say while thinking or agreeing — never a name: "अच्छा", "हाँ", "ठीक है", "ओके".
+const FILLER_ANSWERS = set([
+  "अच्छा", "अच्छी", "हाँ", "हां", "हा", "ठीक", "है", "ओके", "हम्म", "हम", "हूँ", "जी", "अरे", "हेलो", "हैलो", "नमस्ते",
+  "ok", "okay", "yes", "yeah", "hmm", "hello", "acha", "accha", "achha", "haan", "theek",
+]);
+/** True when the answer is only filler words (then MANJU asks again instead of writing it down). */
+export function isFillerAnswer(text: string): boolean {
+  const ws = words(text).map(clean).filter(Boolean);
+  return ws.length > 0 && ws.every((w) => FILLER_ANSWERS.has(w));
+}
+
+// What families call the patient, with the patient's gender (so MANJU need not ask "महिला या पुरुष?").
+const FEMALE_RELATIONS = set([
+  "अम्मा", "अम्मी", "माँ", "मां", "माता", "माताजी", "मम्मी", "मम्मा", "माई", "मैया", "दादी", "नानी", "चाची", "मामी", "बुआ", "मौसी",
+  "ताई", "दीदी", "बहन", "भाभी", "सास", "पत्नी", "बीवी", "बेटी", "बिटिया",
+  "amma", "ammi", "maa", "maataji", "mummy", "mom", "mother", "dadi", "nani", "chachi", "mami", "bua", "mausi", "didi", "bhabhi",
+  "wife", "daughter", "sister", "grandma", "grandmother", "aunty", "auntie",
+]);
+const MALE_RELATIONS = set([
+  "पापा", "पिता", "पिताजी", "बाबा", "बाबूजी", "अब्बा", "अब्बू", "दादा", "नाना", "चाचा", "मामा", "फूफा", "मौसा", "ताऊ", "भैया",
+  "भाई", "पति", "ससुर", "बेटा",
+  "papa", "pitaji", "baba", "babuji", "abba", "abbu", "dad", "daddy", "father", "dada", "nana", "chacha", "fufa", "mausa", "tau",
+  "bhaiya", "husband", "son", "brother", "grandpa", "grandfather", "uncle",
+]);
+
+/** "चाचा" → "m", "अम्मा" → "f", "पापाजी" → "m"; null if it is not a family word MANJU knows. */
+export function relationGender(term: string): "f" | "m" | null {
+  for (const w of words(term).map(clean)) {
+    const base = w.replace(/(जी|ji)$/u, "") || w;
+    if (FEMALE_RELATIONS.has(w) || FEMALE_RELATIONS.has(base)) return "f";
+    if (MALE_RELATIONS.has(w) || MALE_RELATIONS.has(base)) return "m";
+  }
+  return null;
+}
+function set(list: string[]): Set<string> {
+  return new Set(list.map(normalize));
+}
 
 // "my name is …" in the languages MANJU speaks, plus polite words.
 const NAME_FILLERS = set([

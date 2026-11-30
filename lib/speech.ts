@@ -386,6 +386,7 @@ type Recognition = {
   onresult: ((e: RecognitionEvent) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onaudiostart?: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
@@ -437,22 +438,123 @@ function tidy(s: string): string {
 }
 
 /** Record the mic alongside Chrome's recognition, for Sarvam. Null if the browser can't. */
-function startRecorder(): { done: () => Promise<Blob | null>; cancel: () => void } | null {
+// The mic stays open for a short while between questions, so the next answer is recorded from its
+// very first sound ("आकाश", not "काश"). It closes by itself after STREAM_IDLE_MS of no listening.
+const STREAM_IDLE_MS = 45_000;
+let sharedStream: Promise<MediaStream | null> | null = null;
+let streamIdleTimer: ReturnType<typeof setTimeout> | undefined;
+
+function micStream(): Promise<MediaStream | null> {
+  clearTimeout(streamIdleTimer);
+  if (sharedStream) {
+    // Reuse it, unless the browser ended it (e.g. permission taken back).
+    const current = sharedStream;
+    return current.then((st) => (st && st.getAudioTracks().some((t) => t.readyState === "live") ? st : ((sharedStream = null), micStream())));
+  }
+  sharedStream = navigator.mediaDevices
+    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+    .catch(() => {
+      sharedStream = null;
+      return null;
+    });
+  return sharedStream;
+}
+
+function releaseMicLater(): void {
+  clearTimeout(streamIdleTimer);
+  streamIdleTimer = setTimeout(() => {
+    const s = sharedStream;
+    sharedStream = null;
+    void s?.then((st) => st?.getTracks().forEach((t) => t.stop()));
+  }, STREAM_IDLE_MS);
+}
+
+// A short, soft beep the moment MANJU is really listening: "speak after the beep", like a phone menu.
+let sharedCtx: AudioContext | null = null;
+function audioContext(): AudioContext | null {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    sharedCtx ??= new Ctx();
+    void sharedCtx.resume();
+    return sharedCtx;
+  } catch {
+    return null;
+  }
+}
+/** Loudness (RMS, 0–1) above which something was said; a quiet room is about 0.002–0.01. */
+const SPEECH_LEVEL = 0.02;
+
+function beep(): void {
+  try {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  } catch {
+    // no sound: the red mic and "सुन रही हूँ..." still show
+  }
+}
+
+function startRecorder(onRecording?: () => void): { done: () => Promise<Blob | null>; cancel: () => void } | null {
   if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
   let recorder: MediaRecorder | null = null;
-  let stream: MediaStream | null = null;
   let cancelled = false;
   const chunks: Blob[] = [];
-  const release = () => stream?.getTracks().forEach((t) => t.stop());
+  const release = () => releaseMicLater(); // the mic stays ready for the next question for a while
 
-  const ready = navigator.mediaDevices
-    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+  // How loud it got while recording. Pure silence is never sent to Sarvam: its speech-to-text can
+  // "hear" a word like "हाँ" in silence, and a silent moment must never answer a question for her.
+  let peak = 0;
+  let meter: ReturnType<typeof setInterval> | undefined;
+  let source: MediaStreamAudioSourceNode | null = null;
+  const stopMeter = () => {
+    clearInterval(meter);
+    source?.disconnect();
+    source = null;
+  };
+
+  const ready = micStream()
     .then((s) => {
-      stream = s;
+      if (!s) return;
       if (cancelled) return release();
       recorder = new MediaRecorder(s);
       recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
       recorder.start();
+      try {
+        const ctx = audioContext();
+        if (ctx) {
+          source = ctx.createMediaStreamSource(s);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const buf = new Float32Array(analyser.fftSize);
+          meter = setInterval(() => {
+            if (ctx.state !== "running") {
+              peak = 1; // audio processing not allowed yet: cannot measure, let Sarvam decide
+              return;
+            }
+            analyser.getFloatTimeDomainData(buf);
+            let sum = 0;
+            for (const v of buf) sum += v * v;
+            peak = Math.max(peak, Math.sqrt(sum / buf.length));
+          }, 80);
+        } else {
+          peak = 1; // cannot measure: let Sarvam decide
+        }
+      } catch {
+        peak = 1;
+      }
+      onRecording?.();
     })
     .catch(() => undefined); // no recording: Chrome's text is used
 
@@ -467,12 +569,15 @@ function startRecorder(): { done: () => Promise<Blob | null>; cancel: () => void
       const stopped = new Promise<void>((res) => (r.onstop = () => res()));
       r.stop();
       await stopped;
+      stopMeter();
       release();
+      if (peak < SPEECH_LEVEL) return null; // only silence: nothing was said
       const blob = new Blob(chunks, { type: r.mimeType || "audio/webm" });
       return blob.size >= MIN_AUDIO_BYTES ? blob : null;
     },
     cancel: () => {
       cancelled = true;
+      stopMeter();
       void ready.then(() => {
         if (recorder && recorder.state !== "inactive") recorder.stop();
         release();
@@ -547,7 +652,13 @@ export function startListening(
   let cancelled = false;
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const recorder = options.sarvam && sarvamOn ? startRecorder() : null;
+  let beeped = false;
+  const cue = () => {
+    if (beeped || cancelled) return;
+    beeped = true;
+    beep();
+  };
+  const recorder = options.sarvam && sarvamOn ? startRecorder(cue) : null;
 
   const stop = () => {
     try {
@@ -569,6 +680,8 @@ export function startListening(
     },
     recorder ? SARVAM_HARD_STOP_MS : HARD_STOP_MS,
   );
+
+  if (!recorder) rec.onaudiostart = cue; // no recording (no key): beep when Chrome starts listening
 
   rec.onresult = (e) => {
     // Rebuild from all results each time, so corrections from the recogniser replace earlier guesses.

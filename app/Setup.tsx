@@ -17,6 +17,7 @@ import { ENGLISH, getReplyLang, HINDI, REPLY_LANGS, setReplyLang, translate, use
 import {
   canAutoplay,
   checkSarvam,
+  SILENCE_CHECKIN_MS,
   SILENCE_SHORT_MS,
   sarvamReady,
   speak,
@@ -28,38 +29,44 @@ import {
   type Listener,
 } from "@/lib/speech";
 import { normalize, parseYesNo } from "@/lib/parser/keywords";
-import { extractHospital, extractName, extractPhone, extractTerm, parseGender, spokenDigits } from "@/lib/setupVoice";
+import { extractHospital, extractName, extractPhone, extractTerm, isFillerAnswer, parseGender, relationGender, spokenDigits } from "@/lib/setupVoice";
 import HindiLine, { InlineLine } from "./HindiLine";
 import Readback from "./Readback";
 import { MicButton, StepDots } from "./ui";
 
 const OTHER = "__other__";
 
-// The language menu. Main six first; 7 = "more languages" (8–11). English: a small button (judges).
+// The language menu, like a phone menu: 1 Hindi, 2 English, then five more; 8 = "more languages" (9–12).
 // Each line is "{language} के लिए {n} दबाएं" — spoken in THAT language (Sarvam translation of the Hindi
 // line, made once and remembered); Hindi as written. Native names on the buttons.
 type MenuItem = { n: number; lang: ReplyLang; hiName: string; native: string };
 const MAIN_MENU: MenuItem[] = [
   { n: 1, lang: "hi-IN", hiName: "हिंदी", native: "हिंदी" },
-  { n: 2, lang: "bn-IN", hiName: "बांग्ला", native: "বাংলা" },
-  { n: 3, lang: "od-IN", hiName: "ओड़िया", native: "ଓଡ଼ିଆ" },
-  { n: 4, lang: "ta-IN", hiName: "तमिल", native: "தமிழ்" },
-  { n: 5, lang: "te-IN", hiName: "तेलुगु", native: "తెలుగు" },
-  { n: 6, lang: "mr-IN", hiName: "मराठी", native: "मराठी" },
+  { n: 2, lang: "en-IN", hiName: "English", native: "English" },
+  { n: 3, lang: "bn-IN", hiName: "बांग्ला", native: "বাংলা" },
+  { n: 4, lang: "od-IN", hiName: "ओड़िया", native: "ଓଡ଼ିଆ" },
+  { n: 5, lang: "ta-IN", hiName: "तमिल", native: "தமிழ்" },
+  { n: 6, lang: "te-IN", hiName: "तेलुगु", native: "తెలుగు" },
+  { n: 7, lang: "mr-IN", hiName: "मराठी", native: "मराठी" },
 ];
-const MORE_NUMBER = 7;
+const MORE_NUMBER = 8;
 const MORE_MENU: MenuItem[] = [
-  { n: 8, lang: "kn-IN", hiName: "कन्नड़", native: "ಕನ್ನಡ" },
-  { n: 9, lang: "ml-IN", hiName: "मलयालम", native: "മലയാളം" },
-  { n: 10, lang: "gu-IN", hiName: "गुजराती", native: "ગુજરાતી" },
-  { n: 11, lang: "pa-IN", hiName: "पंजाबी", native: "ਪੰਜਾਬੀ" },
+  { n: 9, lang: "kn-IN", hiName: "कन्नड़", native: "ಕನ್ನಡ" },
+  { n: 10, lang: "ml-IN", hiName: "मलयालम", native: "മലയാളം" },
+  { n: 11, lang: "gu-IN", hiName: "गुजराती", native: "ગુજરાતી" },
+  { n: 12, lang: "pa-IN", hiName: "पंजाबी", native: "ਪੰਜਾਬੀ" },
 ];
+const ENGLISH_LINE = "For English, press 2."; // MANJU's own English (works with no key)
+/** Works without the Sarvam key: Hindi and English. */
+const worksWithoutKey = (l: ReplyLang) => l === HINDI || l === ENGLISH;
+const MENU_WAIT_MS = 10_000; // silence after the menu, before "press 🔁 to hear it again"
 const menuLineHi = (m: MenuItem) => `${m.hiName} के लिए ${m.n} दबाएं।`;
 const MORE_LINE_HI = `और भाषाओं के लिए ${MORE_NUMBER} दबाएं।`; // DRAFT (team's pattern), for review
 
-type Q = "name" | "term" | "gender" | "hospital" | "phone" | "confirm";
-const STEP_OF: Record<Q, number> = { name: 1, term: 2, gender: 2, hospital: 3, phone: 3, confirm: 4 };
-const QUESTION: Record<Exclude<Q, "confirm">, { hi: string; en: string }> = {
+// termConfirm: a word MANJU does not know as a family word ("बउआ") is read back first: "मैंने समझा: बउआ। सही है?"
+type Q = "name" | "term" | "termConfirm" | "gender" | "hospital" | "phone" | "confirm";
+const STEP_OF: Record<Q, number> = { name: 1, term: 2, termConfirm: 2, gender: 2, hospital: 3, phone: 3, confirm: 4 };
+const QUESTION: Record<Exclude<Q, "confirm" | "termConfirm">, { hi: string; en: string }> = {
   name: { hi: hiUi.askName, en: ui.askName },
   term: { hi: hiUi.askTerm, en: ui.askTerm },
   gender: { hi: hiUi.askGender, en: ui.askGender },
@@ -104,10 +111,12 @@ export default function Setup({
   const [started, setStarted] = useState(false); // the first tap happened (or sound was allowed without one)
   const startedRef = useRef(false);
   const [saying, setSaying] = useState<number | null>(null); // menu number being spoken now
+  const [replayHint, setReplayHint] = useState(false); // the 🔁 button pulses while its hint is spoken
   const [showMore, setShowMore] = useState(false); // 8–11 shown
   const [listeningQ, setListeningQ] = useState<Q | null>(null);
   const [live, setLive] = useState(""); // her words while she speaks
   const [filled, setFilled] = useState<Q | null>(null); // just understood: shown with ✓ and said back
+  const [termCheck, setTermCheck] = useState<string | null>(null); // an unknown word, waiting for हाँ / नहीं
   const [d, setD] = useState<Draft>({ name: "", term: "", otherTerm: "", gender: null, hospital: "", phone: "" });
   const [triedStep, setTriedStep] = useState(-1);
   const draft = useRef(d); // same as d, readable from voice callbacks
@@ -123,11 +132,11 @@ export default function Setup({
   const tries = useRef<Partial<Record<Q, number>>>({});
 
   // Each menu line in its own language (translated once, remembered), and their voices prepared early.
-  const [lines, setLines] = useState<Partial<Record<ReplyLang, string>>>({ [HINDI]: menuLineHi(MAIN_MENU[0]) });
+  const [lines, setLines] = useState<Partial<Record<ReplyLang, string>>>({ [HINDI]: menuLineHi(MAIN_MENU[0]), [ENGLISH]: ENGLISH_LINE });
   const linesRef = useRef(lines);
   const menuItems = (items: MenuItem[]) =>
     items
-      .filter((m) => canDetectRef.current || m.lang === HINDI)
+      .filter((m) => canDetectRef.current || worksWithoutKey(m.lang))
       .map((m) => ({ n: m.n, lang: m.lang, text: linesRef.current[m.lang] ?? menuLineHi(m) }))
       // Not translated yet: say the Hindi line in the Hindi voice.
       .map((x) => (linesRef.current[x.lang] ? x : { ...x, lang: HINDI as ReplyLang }));
@@ -139,8 +148,8 @@ export default function Setup({
       setCanDetect(on);
       canDetectRef.current = on;
       if (!on) return;
-      const out: Partial<Record<ReplyLang, string>> = { [HINDI]: menuLineHi(MAIN_MENU[0]) };
-      const others = [...MAIN_MENU, ...MORE_MENU].filter((m) => m.lang !== HINDI);
+      const out: Partial<Record<ReplyLang, string>> = { [HINDI]: menuLineHi(MAIN_MENU[0]), [ENGLISH]: ENGLISH_LINE };
+      const others = [...MAIN_MENU, ...MORE_MENU].filter((m) => !worksWithoutKey(m.lang));
       const texts = await Promise.all(others.map((m) => translate(menuLineHi(m), m.lang))); // all at once
       if (!alive) return;
       others.forEach((m, i) => {
@@ -165,6 +174,7 @@ export default function Setup({
 
   const stopVoice = () => {
     menuOpen.current = false;
+    setReplayHint(false);
     setFilled(null);
     setLive("");
     currentQ.current = null;
@@ -191,8 +201,10 @@ export default function Setup({
         if (repeatsLeft.current <= 0) return;
         repeatsLeft.current -= 1;
         setTimeout(() => {
-          if (menuOpen.current) playMenu(items, withMore);
-        }, 2000);
+          if (!menuOpen.current) return;
+          setReplayHint(true);
+          speak({ hi: hi.guideAgain, en: enHints.guideAgain }, () => setReplayHint(false));
+        }, MENU_WAIT_MS);
       },
       (i) => setSaying(all[i]?.n ?? null),
     );
@@ -232,7 +244,7 @@ export default function Setup({
       if (!n) return;
       if (n === MORE_NUMBER && canDetectRef.current) return more();
       const item = [...MAIN_MENU, ...(showMore ? MORE_MENU : [])].find((m) => m.n === n);
-      if (item && (canDetectRef.current || item.lang === HINDI)) choose(item.lang);
+      if (item && (canDetectRef.current || worksWithoutKey(item.lang))) choose(item.lang);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -254,7 +266,13 @@ export default function Setup({
     stopVoice();
     currentQ.current = q;
     setStep(STEP_OF[q]);
-    speak(q === "confirm" ? readbackLine(draft.current) : QUESTION[q], () => listen(q));
+    const line =
+      q === "confirm"
+        ? readbackLine(draft.current)
+        : q === "termConfirm"
+          ? { hi: fill(hi.readback, { items: draft.current.otherTerm }), en: fill(enHints.readback, { items: draft.current.otherTerm }) }
+          : QUESTION[q];
+    speak(line, () => listen(q));
   };
 
   const listen = (q: Q) => {
@@ -277,9 +295,15 @@ export default function Setup({
       // Her answers in her language; a yes/no in another language comes back in English.
       {
         sarvam: canDetectRef.current,
-        sttMode: q === "confirm" && getReplyLang() !== HINDI ? "translate" : "transcribe",
-        forceLanguage: q !== "confirm", // answers written in her chosen language ("आकाश", never "Akash")
-        silenceMs: q === "confirm" || q === "gender" ? SILENCE_SHORT_MS : undefined,
+        sttMode: (q === "confirm" || q === "termConfirm") && getReplyLang() !== HINDI ? "translate" : "transcribe",
+        forceLanguage: q !== "confirm" && q !== "termConfirm", // answers written in her chosen language ("आकाश", never "Akash")
+        // Short answers: a short wait. A name: 1.5 s. A phone number (she may pause between digits): 2 s.
+        silenceMs:
+          q === "confirm" || q === "termConfirm" || q === "gender"
+            ? SILENCE_SHORT_MS
+            : q === "phone"
+              ? undefined
+              : SILENCE_CHECKIN_MS,
       },
     );
     if (l) {
@@ -314,19 +338,35 @@ export default function Setup({
     if (!text.trim()) return retry(q);
     switch (q) {
       case "name": {
+        if (isFillerAnswer(text)) return retry(q); // "अच्छा", "हाँ" … is not a name: ask again
         const name = extractName(text) || text.trim();
         update({ name });
         return acknowledge(q, name, "term");
       }
       case "term": {
+        if (isFillerAnswer(text)) return retry(q); // "अच्छा" is not what she calls the patient: ask again
         const said = extractTerm(text) || text.trim();
         const preset = patientTerms.find((p) => normalize(p.value) === normalize(said));
         if (preset) {
           update({ term: preset.value, gender: preset.gender });
           return acknowledge(q, preset.value, "hospital");
         }
-        update({ term: OTHER, otherTerm: said });
-        return acknowledge(q, said, "gender");
+        // A family word MANJU knows ("चाचा", "दादी"): the gender is known too, so no gender question.
+        const g = relationGender(said);
+        if (g) {
+          update({ term: OTHER, otherTerm: said, gender: g });
+          return acknowledge(q, said, "hospital");
+        }
+        // Any other word: read it back first ("मैंने समझा: बउआ। सही है?"), never moved on silently.
+        update({ term: OTHER, otherTerm: said, gender: null });
+        setTermCheck(said);
+        return ask("termConfirm");
+      }
+      case "termConfirm": {
+        const a = parseYesNo(text);
+        if (a === "yes") return confirmTerm(true);
+        if (a === "no") return confirmTerm(false);
+        return; // unclear: the हाँ / नहीं buttons are there
       }
       case "gender": {
         const g = parseGender(text);
@@ -352,6 +392,25 @@ export default function Setup({
         return; // unclear: the ✓ / ✗ buttons are there
       }
     }
+  };
+
+  /** हाँ: the word stays and MANJU asks महिला या पुरुष. नहीं: ask what she calls the patient again. */
+  const confirmTerm = (ok: boolean) => {
+    setTermCheck(null);
+    if (ok) return ask("gender");
+    update({ term: "", otherTerm: "" });
+    ask("term");
+  };
+
+  /** She starts typing: the mic stops (it must never overwrite what she typed), and nothing moves on by itself. */
+  const quietForTyping = () => {
+    if (!listener.current && !currentQ.current) return;
+    listener.current?.cancel();
+    listener.current = null;
+    currentQ.current = null;
+    setListeningQ(null);
+    setLive("");
+    stopSpeaking();
   };
 
   const finish = () => {
@@ -433,7 +492,7 @@ export default function Setup({
   }
 
   if (step === 0) {
-    const available = (m: MenuItem) => canDetect || m.lang === HINDI;
+    const available = (m: MenuItem) => canDetect || worksWithoutKey(m.lang);
     const NumberButton = ({ m }: { m: MenuItem }) => (
       <button
         type="button"
@@ -473,7 +532,9 @@ export default function Setup({
               repeatsLeft.current = 0;
               playMenu(MAIN_MENU, canDetectRef.current);
             }}
-            className="press ml-auto flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl shadow-sm ring-1 ring-black/10"
+            className={`press ml-auto flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl shadow-sm ring-1 ring-black/10 ${
+              replayHint ? "guide-pulse ring-4 ring-blue-500" : ""
+            }`}
             aria-label="Listen again / फिर से सुनिए"
           >
             🔁 🔊
@@ -507,25 +568,19 @@ export default function Setup({
           {showMore ? MORE_MENU.map((m) => <NumberButton key={m.n} m={m} />) : null}
         </div>
 
-        <div className="mt-auto flex flex-col gap-3 pt-2">
-          <button
-            type="button"
-            onClick={() => choose(ENGLISH)}
-            className="press min-h-14 rounded-2xl bg-white px-6 text-xl font-semibold ring-1 ring-black/15"
-          >
-            English
-          </button>
+        {/* For judges and demos only (a real caregiver sets up once, by voice). Never spoken. */}
+        <div className="mt-auto flex flex-col items-center gap-1 border-t border-black/10 pt-4">
           <button
             type="button"
             onClick={() => {
               stopVoice();
-              onDemo(DEMO_PROFILE); // profile + 21 days of demo data + English hints
+              onDemo(DEMO_PROFILE); // a sample family + 21 days of check-ins
             }}
-            className="press min-h-16 rounded-2xl bg-white px-6 text-xl font-bold text-brand ring-2 ring-brand"
+            className="press min-h-12 rounded-full bg-white px-5 text-base font-bold text-brand ring-2 ring-brand"
           >
             ▶ <span lang="en">{enHints.tryDemo}</span> / <span lang="hi">{hi.tryDemo}</span>
           </button>
-          <p lang="en" className="text-center text-base text-gray-600">
+          <p lang="en" className="text-center text-sm text-gray-500">
             {ui.demoHint}
           </p>
         </div>
@@ -577,14 +632,33 @@ export default function Setup({
 
       {/* The question, spoken; tap the mic to answer (again). */}
       <section data-question={q} data-listening={listeningQ === q ? "yes" : "no"} className="rise flex items-center gap-4 rounded-3xl bg-gradient-to-br from-blue-50 to-white p-4 shadow-sm ring-1 ring-blue-900/10">
-        <MicButton size="sm" listening={listeningQ === q} onClick={() => (listeningQ === q ? listener.current?.stop() : ask(q))} label={QUESTION[q as Exclude<Q, "confirm">]?.en ?? ""} />
+        <MicButton size="sm" listening={listeningQ === q} onClick={() => (listeningQ === q ? listener.current?.stop() : ask(q))} label={QUESTION[q as Exclude<Q, "confirm" | "termConfirm">]?.en ?? ""} />
         <HindiLine
           className={`text-[21px] font-semibold leading-snug ${listeningQ === q ? "text-red-800" : "text-blue-950"}`}
-          hi={listeningQ === q ? hi.listening : QUESTION[q as Exclude<Q, "confirm">].hi}
-          en={listeningQ === q ? enHints.listening : QUESTION[q as Exclude<Q, "confirm">].en}
+          hi={listeningQ === q ? hi.listening : QUESTION[q as Exclude<Q, "confirm" | "termConfirm">].hi}
+          en={listeningQ === q ? enHints.listening : QUESTION[q as Exclude<Q, "confirm" | "termConfirm">].en}
           hints={hints}
         />
       </section>
+
+      {termCheck ? (
+        <section className="rise flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-sm ring-2 ring-blue-900/20" data-question="termConfirm">
+          <HindiLine
+            className="text-[24px] font-bold leading-snug"
+            hi={fill(hi.readback, { items: termCheck })}
+            en={fill(enHints.readback, { items: termCheck })}
+            hints={hints}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => confirmTerm(true)} className="press min-h-16 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-[26px] font-bold text-white">
+              ✓ <InlineLine hi={hi.yes} en={enHints.yes} />
+            </button>
+            <button type="button" onClick={() => confirmTerm(false)} className="press min-h-16 rounded-2xl bg-white text-[26px] font-bold ring-2 ring-gray-800">
+              ✗ <InlineLine hi={hi.no} en={enHints.no} />
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {live ? (
         <div className="rise rounded-3xl rounded-tl-md bg-white p-4 text-[22px] shadow-sm ring-1 ring-black/5" aria-live="polite">
@@ -598,7 +672,7 @@ export default function Setup({
             <span className="mb-2 block text-4xl" aria-hidden="true">🙋‍♀️</span>
             {L("yourName")}
             <div className="relative">
-              <input className={`${inputClass} ${filled === "name" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`} value={d.name} onChange={(e) => update({ name: e.target.value })} autoComplete="name" />
+              <input className={`${inputClass} ${filled === "name" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`} value={d.name} onFocus={quietForTyping} onChange={(e) => update({ name: e.target.value })} autoComplete="name" />
               {filled === "name" ? <Tick /> : null}
             </div>
             {error(missing.name)}
@@ -632,6 +706,7 @@ export default function Setup({
                   className={inputClass}
                   lang="hi"
                   value={d.otherTerm}
+                  onFocus={quietForTyping}
                   onChange={(e) => update({ otherTerm: e.target.value })}
                   placeholder={lang === ENGLISH ? ui.otherPlaceholder : t(hiUi.otherPlaceholder)}
                   aria-label={lang === ENGLISH ? ui.other : t(hiUi.other)}
@@ -661,7 +736,7 @@ export default function Setup({
             <label className="block text-[22px] font-bold">
               {L("hospitalName")}
               <div className="relative">
-                <input className={`${inputClass} ${filled === "hospital" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`} value={d.hospital} onChange={(e) => update({ hospital: e.target.value })} />
+                <input className={`${inputClass} ${filled === "hospital" ? "ring-4 ring-emerald-500 border-emerald-500" : ""}`} value={d.hospital} onFocus={quietForTyping} onChange={(e) => update({ hospital: e.target.value })} />
                 {filled === "hospital" ? <Tick /> : null}
               </div>
             </label>
@@ -673,6 +748,7 @@ export default function Setup({
                 type="tel"
                 inputMode="tel"
                 value={d.phone}
+                onFocus={quietForTyping}
                 onChange={(e) => update({ phone: e.target.value })}
                 autoComplete="tel"
               />

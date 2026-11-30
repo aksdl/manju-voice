@@ -79,7 +79,7 @@ export const enReadbackLabels = {
 export const ui = {
   setupTitle: "Set up MANJU",
   setupSubtitle: "One time only. A family member can help fill this in.",
-  demoHint: "Judges: tap here to see MANJU with a demo profile.",
+  demoHint: "For judges: skips setup and loads a sample family with 3 weeks of check-ins.",
   yourName: "Your name",
   patientTerm: "What do you call the patient?",
   other: "Other",
