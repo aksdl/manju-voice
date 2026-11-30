@@ -4,15 +4,21 @@
 
 ---
 
+## Part 0 — Voice only (no screen): record as `intro.wav`
+
+Record this in **Windows Sound Recorder**. The video shows the story cards while you speak.
+
+**Say:** "Meet Sunita. She lives in a village near Gorakhpur, and her mother is on chemotherapy — three hours away, in Lucknow. Chemo sessions are often three to four weeks apart. In those weeks at home, her mother vomits, gets weak, one night runs a fever. Nobody writes any of it down. Then at the hospital, Sunita gets a few minutes with the doctor — she's nervous, and she remembers only a little of those weeks.
+
+I've seen this myself. MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor."
+
+---
+
 ## Clip 1 — About MANJU, then the language menu
 
 **Do:** The **About MANJU** page is on screen.
 
-**Say:** "Meet Sunita. She lives in a village near Gorakhpur, and her mother is on chemotherapy — three hours away, in Lucknow. Chemo sessions are often three to four weeks apart. In those weeks at home, her mother vomits, gets weak, one night runs a fever. Nobody writes any of it down. Then at the hospital, Sunita gets a few minutes with the doctor — she's nervous, and she remembers only a little of those three weeks.
-
-I've seen this myself. MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor.
-
-So I built MANJU. Speak a few seconds a day, in your own language — and the doctor sees the whole story. MANJU writes it down, warns about danger signs, and turns weeks of notes into one page for the doctor. It starts with cancer care, and works for any long illness cared for at home."
+**Say:** "So I built MANJU. Speak a few seconds a day, in your own language — and the doctor sees the whole story. MANJU writes it down, warns about danger signs, and turns weeks of notes into one page for the doctor. It starts with cancer care, and works for any long illness cared for at home."
 
 **Do:** Click **Open MANJU →**. The phone view opens on the language menu.
 
