@@ -8,9 +8,9 @@
 
 **Do:** The **About MANJU** page is on screen.
 
-**Say:** "In India, a hospital visit often gets just a few minutes with the doctor. But the weeks between visits are where an illness really happens — and at home, nothing is written down. Sunita is thirty-two. Her mother is on chemotherapy, three hours from the hospital. In front of the doctor, Sunita remembers only part of three weeks.
+**Say:** "MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with OPD forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor.
 
-This is MANJU. Speak a few seconds a day — the doctor sees the whole story. Caregivers just speak, in their own language; typing is optional. MANJU writes it down, warns about danger signs, and gives the doctor everything on one page. We built it first for cancer care, but the same idea works for any long illness cared for at home — TB, dialysis, diabetes, a pregnancy, an elderly parent."
+And the doctor has only a few minutes. So we built MANJU: speak a few seconds a day — the doctor sees the whole story. Caregivers just speak, in their own language; typing is optional. MANJU writes it down, warns about danger signs, and gives the doctor everything on one page. We built it first for cancer care, but the same idea works for any long illness cared for at home — TB, dialysis, diabetes, a pregnancy, an elderly parent."
 
 **Do:** Click **Open MANJU →**. The phone view opens on the language menu.
 
@@ -22,7 +22,7 @@ This is MANJU. Speak a few seconds a day — the doctor sees the whole story. Ca
 
 **Do:** Click **▶ Try the demo**.
 
-**Say:** "A real caregiver sets up once, by voice. For this demo, I load three weeks of Sunita's diary."
+**Say:** "A real caregiver sets up once, by voice. For this demo, meet Sunita: her mother is on chemotherapy, three hours from the hospital. I load three weeks of Sunita's diary."
 
 ---
 
@@ -70,7 +70,7 @@ This is MANJU. Speak a few seconds a day — the doctor sees the whole story. Ca
 
 **Do:** Wait for MANJU to speak Bengali.
 
-**Say:** "A neighbour speaks Bengali? With Sarvam's models, MANJU listens, understands and answers in eleven Indian languages."
+**Say:** "Not every family speaks Hindi. With Sarvam's models, MANJU listens, understands and answers in eleven Indian languages."
 
 **Do:** Click the mic.
 
