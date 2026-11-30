@@ -1,61 +1,50 @@
-# MANJU demo video — script (DRAFT for approval)
+# MANJU demo video — live recording script (≤ 3:00)
 
-Limit: 3:00. Target: about 2:45 of narration (≈ 360 words, spoken calmly).
-**Bold** = what you say. [Brackets] = what is on screen. `(MANJU speaks)` = you stay silent; the app's own voice plays.
-Each scene starts with a distinctive phrase (used to split your recording automatically).
-
----
-
-### Scene 1 — Cold open (card) · ~14 s
-[Dark card: "Three weeks between hospital visits. Nothing written down."]
-**"Sunita is thirty-two. Her mother is on chemotherapy, three hours from the hospital. Between visits, nothing is written down — and in front of the doctor, she remembers only part of three weeks."**
-
-### Scene 2 — Title (card) · ~10 s
-[Title card: MANJU logo, "A voice diary for families caring for someone on chemotherapy".]
-**"This is MANJU: a voice diary for families caring for someone on chemotherapy. She cannot type, so she just speaks."**
-
-### Scene 3 — The language menu · ~18 s
-[Live app, laptop view. The 👆 start screen → the spoken menu; each number lights up as its language speaks.]
-**"MANJU starts like a phone menu, because she may not read at all. Every language speaks for itself."**
-`(MANJU speaks: "हिंदी के लिए 1 दबाएं।" … "For English, press 2." … "বাংলার জন্য 3 টিপুন।")`
-**"A real caregiver sets up once, by voice. For this demo, I'll load three weeks of her diary."** [Click "Try the demo".]
-
-### Scene 4 — A daily check-in · ~30 s
-[Home: blue panel, "नमस्ते Sunita जी। अम्मा आज कैसी हैं?". Pointer to the big mic; click.]
-**"Every day, one tap, a few seconds of speech."**
-[Fake mic plays: "रात में तीन बार उल्टी हुई, बहुत कमजोरी है". Live words appear. Readback: picture rows.]
-`(MANJU speaks: "मैंने समझा: उल्टी, तीन बार। कमज़ोरी। सही है?")`
-**"MANJU reads back what it understood, with pictures. Nothing is saved until she says yes."** [Click हाँ.]
-[Yellow screen.]
-**"Vomiting three times in a day: a fixed rule says, call the hospital today."**
-
-### Scene 5 — The red screen · ~22 s
-[Back; mic; fake mic: "बुखार है 101 डिग्री". Temperature confirm → हाँ → red screen, huge Call button.]
-**"A fever during chemotherapy is an emergency."**
-`(MANJU speaks: "अम्मा को बुखार है। कीमो के दौरान यह इमरजेंसी है। अभी अस्पताल को फ़ोन कीजिए।")`
-**"These warnings are fixed code from CDC and oncology-nursing guidance. The AI only writes down her words — it never decides a warning."**
-
-### Scene 6 — Another language · ~20 s
-[Language → বাংলা. Mic; fake mic plays a Bengali check-in (vomiting + weakness). Readback in Bengali.]
-**"Her neighbour speaks Bengali. Sarvam's models write down her words, understand them, and MANJU answers in her language — eleven Indian languages."**
-`(MANJU speaks the Bengali readback.)`
-
-### Scene 7 — The doctor's report · ~28 s
-[Report page: the 🔊 listen button, then the one page: summary, day-by-day grid, warnings, missed doses, her questions.]
-**"Before the visit, MANJU reads her the summary in her own language. For the doctor, one page in English: the counts first — vomiting four of twenty-one days, one fever — then every day at a glance, every warning, missed doses in her own words, and the questions she wanted to ask."**
-[Click "Print / Save as PDF" → the A4 page.]
-
-### Scene 8 — Help with costs · ~14 s
-[पैसों की मदद: four yes / no answers → cards; open one; the 📞 14555 button.]
-**"Cancer costs break families. Four yes-or-no questions point her to Ayushman Bharat, cancer funds and helplines — each with its official source."**
-
-### Scene 9 — Close (card) · ~15 s
-[End card: "Works with no API keys · No login · No audio stored · Built by voice with Wispr Flow" + GitHub and live link.]
-**"MANJU works with no API keys, needs no login, and stores no audio. Built by voice with Wispr Flow. Because the doctor should hear all three weeks — not just the last one."**
+You record your screen and your voice at the same time, on the live link, in **📱 Phone view**.
+**Say** = your English narration. **Speak to MANJU** = Hindi, only while the mic is red (सुन रही हूँ…).
+**Golden rule: never narrate in English while the mic is red** — MANJU would write it down.
 
 ---
 
-## Open questions for you
-1. Narration in **English** (as drafted, for judges)? Or Hinglish?
-2. Keep the line "Built by voice with Wispr Flow" only if you dictated while building.
-3. Bengali check-in for scene 6: I'll make it with Sarvam's Bengali voice (no need to record it yourself).
+## Before you press record (5 minutes)
+
+1. Use a **headset** if you have one (MANJU's voice stays out of your mic).
+2. Open **Chrome → New Incognito window** (a clean start: no old data).
+3. Go to **https://manju-948261566688.asia-south1.run.app**
+4. Press **F11** (full screen). Click **📱 Phone view** (bottom-left).
+5. **Practice run once** (it also lets Chrome ask for the microphone — click **Allow**).
+   Then close the Incognito window and open a fresh one for the real take (Chrome remembers "Allow" only
+   if you allow it again: click Allow once more at the first mic tap; it is quick).
+6. Recorder: press **Win + G** → Capture settings: **"Record microphone" ON**, audio = **All**.
+   Start / stop with **Win + Alt + R**. The file goes to **Videos\Captures**.
+7. Volume: computer at ~60 %, so MANJU is clearly heard but not louder than you.
+
+---
+
+## The take (target 2:45)
+
+| # | Time | Do (click) | Say (English narration) / Speak to MANJU (Hindi) |
+|---|---|---|---|
+| 1 | 0:00 | The language menu is on screen. Wait 1 second. | **Say:** "Sunita is thirty-two. Her mother is on chemotherapy, three hours from the hospital. Between visits, nothing is written down, and in front of the doctor she remembers only part of three weeks. This is MANJU: a voice diary she uses just by speaking." |
+| 2 | 0:20 | Click **🔊 सुनिए**. Let MANJU say 3 lines (हिंदी… English… বাংলা…). | Stay quiet while it speaks. Then **say:** "MANJU starts like a phone menu, because she may not read at all. Every language speaks for itself." |
+| 3 | 0:35 | Click **▶ Try the demo**. As soon as Home opens and MANJU starts talking, **click the big white mic** (this skips the guide). | **Say** (while clicking): "A real caregiver sets up once, by voice. For this demo, I load three weeks of her diary." |
+| 4 | 0:45 | Mic is **red**. | **Speak to MANJU:** "अम्मा को रात में तीन बार उल्टी हुई, बहुत कमजोरी है" |
+| 5 | 0:52 | MANJU shows the picture rows and says "मैंने समझा: … सही है?" | When the mic turns red again, **speak to MANJU:** "हाँ" |
+| 6 | 1:00 | The **yellow** screen appears and MANJU speaks. | After it finishes, **say:** "She speaks for a few seconds; MANJU reads it back with pictures, and nothing is saved until she says yes. Vomiting three times in a day — a fixed rule says: tell the hospital today." Then click **← वापस जाइए**. |
+| 7 | 1:15 | Home. Click the **mic**. | **Speak to MANJU:** "अम्मा को बुखार है, एक सौ एक डिग्री" |
+| 8 | 1:22 | MANJU asks "101 डिग्री बुखार, सही है?" | **Speak to MANJU:** "हाँ" |
+| 9 | 1:27 | The **red** screen appears and MANJU speaks. Point the mouse at the big **Call** button. | After it finishes, **say:** "A fever during chemotherapy is an emergency. Every warning is fixed code from CDC and oncology-nursing guidance. The AI only writes down her words — it never decides a warning." Click **← वापस जाइए**. |
+| 10 | 1:45 | Home. Click the **mic**. | **Speak to MANJU:** "बांग्ला में बोलो" |
+| 11 | 1:50 | MANJU switches to Bengali and speaks Bengali. | After it speaks, **say:** "Her neighbour speaks Bengali. With Sarvam's models, MANJU listens, understands and answers in eleven Indian languages." Then click the **mic** and **speak to MANJU:** "हिंदी में बोलो" |
+| 12 | 2:05 | Click **डॉक्टर के लिए रिपोर्ट**. Click **🔊 डॉक्टर से मिलने से पहले सुनिए**, let it say 1–2 lines, then scroll down slowly. | **Say:** "Before the visit, MANJU reads her the summary in her own language. For the doctor: one page in English — the counts first, every day at a glance, every warning, missed doses in her own words, and her questions." |
+| 13 | 2:25 | Click **← वापस जाइए**, then **पैसों की मदद**. Tap **नहीं**, **हाँ**, **पता नहीं**, **नहीं**. | **Say:** "Cancer costs break families. Four yes-or-no questions point her to Ayushman Bharat, cancer funds and helplines, each with its official source." |
+| 14 | 2:40 | Stay on the results. | **Say:** "MANJU works with no API keys, no login, and stores no audio. Built by voice with Wispr Flow — because the doctor should hear all three weeks, not just the last one." Stop recording (**Win + Alt + R**). |
+
+---
+
+## Tips
+- If MANJU mishears, just say **"नहीं"** and repeat calmly — or stop and start a new take. 2–3 takes is normal.
+- Pauses while MANJU thinks are fine: I will cut dead air afterwards and check it is under 3:00.
+- Speak slowly and clearly; leave a breath before each Hindi line, after the mic turns red (you'll hear a soft beep).
+- After recording, tell me the file name in **Videos\Captures**. I'll trim it, add a title card and an end card
+  (live link + GitHub), check the length, and give you the final MP4 for YouTube.
