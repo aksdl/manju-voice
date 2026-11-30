@@ -14,7 +14,7 @@ This is MANJU: a voice diary for families caring for someone at home. She just s
 
 **Do:** Click **Open MANJU →**. The phone view opens on the language menu.
 
-**Say:** "MANJU is built for her phone — and also works as a full web app on a laptop."
+**Say:** "MANJU is built for the low-cost Android phone she already has — nothing to download — and it also works on a laptop."
 
 **Do:** Click **🔊 सुनिए**. Let MANJU say three lines.
 

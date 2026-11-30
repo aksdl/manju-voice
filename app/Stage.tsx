@@ -208,7 +208,9 @@ function About({ onOpen }: { onOpen: () => void }) {
             >
               Open MANJU →
             </button>
-            <p className="text-sm text-gray-600">Built for her phone · works on a laptop too</p>
+            <p className="max-w-xs text-sm leading-snug text-gray-600">
+              Built for the low-cost Android phone she already has · no app store, under 1 MB · works on a laptop too
+            </p>
           </div>
         </div>
 
