@@ -209,7 +209,7 @@ function About({ onOpen }: { onOpen: () => void }) {
               Open MANJU →
             </button>
             <p className="max-w-xs text-sm leading-snug text-gray-600">
-              Built for the low-cost Android phone she already has · no app store, under 1 MB · works on a laptop too
+              Made for Android — the affordable phone most Indian families already use. No app store needed · works on a laptop too.
             </p>
           </div>
         </div>
