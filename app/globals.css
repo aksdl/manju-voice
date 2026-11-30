@@ -91,6 +91,21 @@ a {
   animation-delay: 1.2s;
 }
 
+/* About page: a little sound wave while "she speaks". */
+@keyframes wave {
+  0%,
+  100% {
+    height: 20%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+.wave-bar {
+  height: 40%;
+  animation: wave 0.9s ease-in-out infinite;
+}
+
 /* Thinking: three dots. */
 @keyframes dot {
   0%,

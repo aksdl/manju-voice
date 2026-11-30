@@ -174,23 +174,27 @@ export default function Stage({ children }: { children: ReactNode }) {
   );
 }
 
-const WHY: { icon: string; title: string; text: string }[] = [
-  { icon: "⏱️", title: "A few minutes with the doctor", text: "A hospital visit often gets just a few minutes. The doctor needs the whole story, fast." },
-  { icon: "🏠", title: "Weeks at home, nothing written", text: "The illness happens between visits. At home, nobody keeps a record — and a frightened caregiver forgets." },
-  { icon: "🗣️", title: "Many caregivers can't read or type", text: "Forms and apps assume reading and typing. Everyone can speak, in their own language." },
+const FACTS: { icon: string; title: string; text: string }[] = [
+  { icon: "🗣️", title: "11 Indian languages", text: "Voice in, voice out — for people who can't read or type." },
+  { icon: "🚨", title: "Fixed safety rules", text: "Fever and danger signs from CDC and UKONS guidance — never the AI." },
+  { icon: "🔓", title: "No login, no API keys", text: "Her record stays in her own browser. Works even without the AI." },
 ];
 
-const HOW: { n: string; title: string; text: string }[] = [
-  { n: "1", title: "She speaks", text: "A few seconds a day, in her own language — Hindi, English, Bengali and eight more." },
-  { n: "2", title: "MANJU reads it back", text: "With pictures. Nothing is saved until she says yes." },
-  { n: "3", title: "Fixed safety rules", text: "Fever or a danger sign → a red screen with a one-tap Call button. Rules from CDC and UKONS, never the AI." },
-  { n: "4", title: "One page for the doctor", text: "Three weeks become one English page — counts, every day, warnings, her own words, her questions." },
-];
+/** A little sound wave that moves while "she speaks". */
+function Wave() {
+  return (
+    <span className="flex h-6 items-end gap-[3px]" aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <span key={i} className="wave-bar w-[4px] rounded-full bg-white/90" style={{ animationDelay: `${i * 0.11}s` }} />
+      ))}
+    </span>
+  );
+}
 
-/** Laptop landing: what MANJU is and why it exists, before the app. */
+/** Laptop landing: the hook, and MANJU's idea in one picture — her voice → a checked record → the doctor's page. */
 function About({ onOpen }: { onOpen: () => void }) {
   return (
-    <main lang="en" className="about mx-auto flex min-h-screen max-w-6xl flex-col gap-8 px-10 py-8">
+    <main lang="en" className="about mx-auto flex min-h-screen max-w-6xl flex-col gap-10 px-10 py-8">
       <header className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" alt="" width={44} height={44} className="rounded-xl shadow-md" />
@@ -207,21 +211,19 @@ function About({ onOpen }: { onOpen: () => void }) {
         </button>
       </header>
 
-      <section className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-12">
+      <section className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-14">
         <div>
-          <h1 className="text-[44px] font-extrabold leading-[1.08] text-ink">
-            Most of an illness happens at home. MANJU makes sure the doctor hears it.
+          <p className="text-sm font-bold uppercase tracking-widest text-brand">India runs on voice · Healthcare at home</p>
+          <h1 className="mt-3 text-[64px] font-extrabold leading-[1.02] text-ink">
+            She can&apos;t type.
+            <br />
+            <span className="text-brand">She can speak.</span>
           </h1>
-          <p className="mt-5 text-lg leading-relaxed text-gray-700">
-            A voice diary for families caring for someone at home. She just <b>speaks</b>, in her own language — no
-            reading, no typing. MANJU writes it down, warns her about danger signs, and gives the doctor the whole
-            story on one page.
+          <p className="mt-6 text-xl leading-relaxed text-gray-700">
+            MANJU turns a caregiver&apos;s voice — in her own language — into a safe daily record and a one-page note
+            for the doctor.
           </p>
-          <p className="mt-4 rounded-2xl bg-white/70 p-4 text-[15px] leading-relaxed text-gray-700 ring-1 ring-black/5">
-            <b className="text-ink">Meet Sunita, 32.</b> Her mother is on chemotherapy, three hours from the hospital.
-            Sunita can&apos;t type, and in front of the doctor she remembers only part of three weeks.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-4">
+          <div className="mt-8 flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={onOpen}
@@ -229,48 +231,65 @@ function About({ onOpen }: { onOpen: () => void }) {
             >
               Open MANJU →
             </button>
-            <p className="text-sm text-gray-600">
-              Built for her phone · works on a laptop too · <b>no login, no API keys needed</b>
-            </p>
+            <p className="text-sm text-gray-600">Built for her phone · works on a laptop too</p>
           </div>
         </div>
 
-        <ol className="flex flex-col gap-3">
-          {HOW.map((h) => (
-            <li key={h.n} className="flex items-start gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-bold text-white">{h.n}</span>
-              <p className="text-[15px] leading-snug text-gray-600">
-                <b className="block text-base text-ink">{h.title}</b>
-                {h.text}
-              </p>
-            </li>
-          ))}
-        </ol>
+        {/* The idea in one picture */}
+        <div className="flex flex-col items-stretch gap-2">
+          <div className="rise rounded-3xl rounded-bl-md bg-gradient-to-br from-blue-600 to-blue-900 p-5 text-white shadow-[0_20px_40px_-20px_rgba(30,58,138,0.9)]">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-blue-200">🎙️ Sunita speaks · Hindi</span>
+              <Wave />
+            </div>
+            <p lang="hi" className="mt-2 text-[22px] font-semibold leading-snug">
+              “अम्मा को रात में तीन बार उल्टी हुई, बहुत कमज़ोरी है”
+            </p>
+          </div>
+          <p className="text-center text-2xl text-gray-300" aria-hidden="true">
+            ↓
+          </p>
+          <div className="rise rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.25s" }}>
+            <p className="text-sm font-semibold text-gray-500">MANJU reads it back — nothing is saved until she says yes</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2" lang="hi">
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-lg font-bold text-blue-950">🤢 उल्टी (3 बार)</span>
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-lg font-bold text-blue-950">🥱 कमज़ोरी</span>
+              <span className="ml-auto rounded-full bg-emerald-600 px-4 py-1 text-lg font-bold text-white">✓ हाँ</span>
+            </div>
+          </div>
+          <p className="text-center text-2xl text-gray-300" aria-hidden="true">
+            ↓
+          </p>
+          <div className="rise rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.5s" }}>
+            <p className="text-sm font-semibold text-gray-500">The doctor reads one page · English</p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <span className="font-mono text-base text-ink">30 Nov · Vomiting ×3 · Weakness</span>
+              <span className="ml-auto rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-gray-900">⚠️ Tell the hospital today</span>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section>
-        <p className="text-sm font-bold uppercase tracking-widest text-brand">Why MANJU exists</p>
-        <ul className="mt-3 grid grid-cols-3 gap-4">
-          {WHY.map((w) => (
-            <li key={w.title} className="rounded-2xl bg-white/80 p-4 ring-1 ring-black/5">
-              <p className="flex items-center gap-2 font-bold text-ink">
-                <span aria-hidden="true" className="text-xl">
-                  {w.icon}
-                </span>
-                {w.title}
-              </p>
-              <p className="mt-1 text-sm leading-snug text-gray-600">{w.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ul className="grid grid-cols-3 gap-4">
+        {FACTS.map((f) => (
+          <li key={f.title} className="flex items-start gap-3 rounded-2xl bg-white/80 p-4 ring-1 ring-black/5">
+            <span aria-hidden="true" className="text-2xl">
+              {f.icon}
+            </span>
+            <p className="text-[15px] leading-snug text-gray-600">
+              <b className="block text-base text-ink">{f.title}</b>
+              {f.text}
+            </p>
+          </li>
+        ))}
+      </ul>
 
-      <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4 text-sm text-gray-600">
+      <footer className="mt-auto flex flex-col gap-1 border-t border-black/10 pt-4 text-[15px] text-gray-600">
         <p>
-          <b className="text-ink">Built first for cancer care</b> — the same idea works for TB, dialysis, diabetes, pregnancy
-          and caring for an elderly parent.
+          <b className="text-ink">15.7 lakh new cancer cases in India every year</b> (ICMR, 2025) — each with a family
+          caregiver at home. Built first for cancer care; the same idea fits TB, dialysis, diabetes, pregnancy and elder care.
         </p>
-        <p>Prototype, not a medical device · warning rules pending oncologist review</p>
+        <p className="text-sm">Prototype, not a medical device · warning rules pending oncologist review</p>
       </footer>
     </main>
   );
