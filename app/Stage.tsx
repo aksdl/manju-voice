@@ -171,7 +171,7 @@ function Wave() {
 /** Laptop landing: the hook, and MANJU's idea in one picture — her voice → a checked record → the doctor's page. */
 function About({ onOpen }: { onOpen: () => void }) {
   return (
-    <main lang="en" className="about mx-auto flex min-h-screen max-w-6xl flex-col gap-10 px-10 py-8">
+    <main lang="en" className="about mx-auto flex min-h-screen max-w-6xl flex-col gap-[clamp(14px,3vh,40px)] px-10 py-[clamp(12px,2.5vh,32px)]">
       <header className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icon.svg" alt="" width={44} height={44} className="rounded-xl shadow-md" />
@@ -188,19 +188,19 @@ function About({ onOpen }: { onOpen: () => void }) {
         </button>
       </header>
 
-      <section className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-14">
+      <section className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] items-center gap-10">
         <div>
           <p className="text-sm font-bold uppercase tracking-widest text-brand">India runs on voice · Healthcare at home</p>
-          <h1 className="mt-3 text-[60px] font-extrabold leading-[1.04] text-ink">
-            Speak a few seconds a day.
+          <h1 className="mt-3 text-[clamp(28px,min(5.2vh,2.4vw),42px)] font-extrabold leading-[1.1] text-ink">
+            <span className="whitespace-nowrap">Speak a few seconds a day.</span>
             <br />
-            <span className="text-brand">The doctor sees the whole story.</span>
+            <span className="whitespace-nowrap text-brand">The doctor sees the whole story.</span>
           </h1>
-          <p className="mt-6 text-xl leading-relaxed text-gray-700">
+          <p className="mt-[clamp(10px,2vh,24px)] text-[clamp(16px,2.1vh,20px)] leading-relaxed text-gray-700">
             MANJU turns a caregiver&apos;s voice — in their own language — into a safe daily record and a one-page note
             for the doctor.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div className="mt-[clamp(12px,2.6vh,32px)] flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={onOpen}
@@ -216,7 +216,7 @@ function About({ onOpen }: { onOpen: () => void }) {
 
         {/* The idea in one picture */}
         <div className="flex flex-col items-stretch gap-2">
-          <div className="rise rounded-3xl rounded-bl-md bg-gradient-to-br from-blue-600 to-blue-900 p-5 text-white shadow-[0_20px_40px_-20px_rgba(30,58,138,0.9)]">
+          <div className="rise rounded-3xl rounded-bl-md bg-gradient-to-br from-blue-600 to-blue-900 p-[clamp(12px,2vh,20px)] text-white shadow-[0_20px_40px_-20px_rgba(30,58,138,0.9)]">
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-blue-200">🎙️ Sunita speaks · Hindi</span>
               <Wave />
@@ -225,10 +225,10 @@ function About({ onOpen }: { onOpen: () => void }) {
               “अम्मा को रात में तीन बार उल्टी हुई, बहुत कमज़ोरी है”
             </p>
           </div>
-          <p className="text-center text-2xl text-gray-300" aria-hidden="true">
+          <p className="text-center text-xl leading-none text-gray-300" aria-hidden="true">
             ↓
           </p>
-          <div className="rise rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.25s" }}>
+          <div className="rise rounded-3xl bg-white p-[clamp(10px,1.6vh,16px)] shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.25s" }}>
             <p className="text-sm font-semibold text-gray-500">MANJU reads it back — nothing is saved until they say yes</p>
             <div className="mt-2 flex flex-wrap items-center gap-2" lang="hi">
               <span className="rounded-full bg-blue-50 px-3 py-1 text-lg font-bold text-blue-950">🤢 उल्टी (3 बार)</span>
@@ -236,10 +236,10 @@ function About({ onOpen }: { onOpen: () => void }) {
               <span className="ml-auto rounded-full bg-emerald-600 px-4 py-1 text-lg font-bold text-white">✓ हाँ</span>
             </div>
           </div>
-          <p className="text-center text-2xl text-gray-300" aria-hidden="true">
+          <p className="text-center text-xl leading-none text-gray-300" aria-hidden="true">
             ↓
           </p>
-          <div className="rise rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.5s" }}>
+          <div className="rise rounded-3xl bg-white p-[clamp(10px,1.6vh,16px)] shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.5s" }}>
             <p className="text-sm font-semibold text-gray-500">The doctor reads one page · English</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <span className="font-mono text-base text-ink">30 Nov · Vomiting ×3 · Weakness</span>
@@ -251,7 +251,7 @@ function About({ onOpen }: { onOpen: () => void }) {
 
       <ul className="grid grid-cols-3 gap-4">
         {FACTS.map((f) => (
-          <li key={f.title} className="flex items-start gap-3 rounded-2xl bg-white/80 p-4 ring-1 ring-black/5">
+          <li key={f.title} className="flex items-start gap-3 rounded-2xl bg-white/80 p-[clamp(10px,1.6vh,16px)] ring-1 ring-black/5">
             <span aria-hidden="true" className="text-2xl">
               {f.icon}
             </span>
@@ -263,7 +263,7 @@ function About({ onOpen }: { onOpen: () => void }) {
         ))}
       </ul>
 
-      <footer className="mt-auto flex flex-col gap-1 border-t border-black/10 pt-4 text-[15px] text-gray-600">
+      <footer className="mt-auto flex flex-col gap-1 border-t border-black/10 pt-3 text-[14px] text-gray-600">
         <p>
           <b className="text-ink">15.7 lakh new cancer cases in India every year</b> (ICMR, 2025) — each with a family
           caregiver at home. Built first for cancer care; the same idea fits TB, dialysis, diabetes, pregnancy and elder care.
