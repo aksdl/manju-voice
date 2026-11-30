@@ -568,11 +568,10 @@ export default function Setup({
             <button
               type="button"
               onClick={start}
-              className="press guide-pulse ml-auto flex min-h-14 items-center gap-2 rounded-full bg-gradient-to-br from-blue-600 to-blue-900 px-5 text-xl font-bold text-white shadow-md"
+              className="press guide-pulse ml-auto flex min-h-14 shrink-0 items-center gap-2 rounded-full bg-gradient-to-br from-blue-600 to-blue-900 px-5 text-xl font-bold text-white shadow-md"
               aria-label="Tap to start / शुरू करने के लिए दबाइए"
             >
               <span aria-hidden="true">🔊</span> <span lang="hi">सुनिए</span>
-              <span lang="en" className="hidden sm:inline">· Listen</span>
             </button>
           )}
         </div>
