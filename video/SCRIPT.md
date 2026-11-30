@@ -8,17 +8,17 @@
 
 **Do:** The **About MANJU** page is on screen.
 
-**Say:** "MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with OPD forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor.
+**Say:** "MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with registration forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor.
 
-And the doctor has only a few minutes. So we built MANJU: speak a few seconds a day — the doctor sees the whole story. Caregivers just speak, in their own language; typing is optional. MANJU writes it down, warns about danger signs, and gives the doctor everything on one page. We built it first for cancer care, but the same idea works for any long illness cared for at home — TB, dialysis, diabetes, a pregnancy, an elderly parent."
+And the doctor has only a few minutes. So I built MANJU: speak a few seconds a day, and the doctor sees everything that happened at home. Caregivers just speak, in their own language — typing is optional. MANJU writes it down, warns about danger signs, and turns weeks of notes into one page for the doctor. It starts with cancer care, and works for any long illness cared for at home."
 
 **Do:** Click **Open MANJU →**. The phone view opens on the language menu.
 
-**Say:** "MANJU is made for Android — the affordable phone most Indian families already use. Just open the link; nothing to install. It works on a laptop too."
+**Say:** "It's made for Android, the affordable phone most Indian families already use. Just open the link — nothing to install."
 
 **Do:** Click **🔊 सुनिए**. Let MANJU say three lines.
 
-**Say:** "It starts like a phone menu, so even someone who can't read can choose their language. Every language speaks for itself."
+**Say:** "It starts like a phone helpline — press 1 for Hindi, 2 for English — so even someone who can't read can choose their language."
 
 **Do:** Click **▶ Try the demo**.
 
@@ -38,7 +38,7 @@ And the doctor has only a few minutes. So we built MANJU: speak a few seconds a 
 
 **Do:** Yellow screen. Wait for MANJU to finish.
 
-**Say:** "A few seconds of speech. MANJU reads it back with pictures, and nothing is saved until the caregiver says yes. Vomiting three times in a day — a fixed rule says: tell the hospital today."
+**Say:** "That's a check-in: a few seconds of speech. MANJU reads it back with pictures, and nothing is saved until the caregiver says yes. Vomiting three times in a day — so a fixed medical rule, not the AI, says: call the hospital today."
 
 **Do:** Click **← वापस जाइए**.
 
@@ -56,7 +56,7 @@ And the doctor has only a few minutes. So we built MANJU: speak a few seconds a 
 
 **Do:** Red screen. Wait for MANJU to finish. Point at the big **Call** button.
 
-**Say:** "A fever during chemotherapy is an emergency. Every warning is fixed code from CDC and oncology-nursing guidance. The AI only writes down the caregiver's words — it never decides a warning."
+**Say:** "Fever during chemotherapy is an emergency, so the screen turns red with a one-tap call to the hospital. These warnings follow published guidelines — from the US CDC and UK cancer nurses. The AI only writes down what was said. It never decides a warning."
 
 **Do:** Click **← वापस जाइए**.
 
@@ -70,7 +70,7 @@ And the doctor has only a few minutes. So we built MANJU: speak a few seconds a 
 
 **Do:** Wait for MANJU to speak Bengali.
 
-**Say:** "Not every family speaks Hindi. With Sarvam's models, MANJU listens, understands and answers in eleven Indian languages."
+**Say:** "Not every family speaks Hindi. With Sarvam — an Indian AI company's speech models — MANJU listens, understands and answers in eleven Indian languages."
 
 **Do:** Click the mic.
 
@@ -82,7 +82,7 @@ And the doctor has only a few minutes. So we built MANJU: speak a few seconds a 
 
 **Do:** Click **डॉक्टर के लिए रिपोर्ट**. Click **🔊 डॉक्टर से मिलने से पहले सुनिए**. Let it say one or two lines, then scroll down slowly.
 
-**Say:** "Before the visit, MANJU reads the summary aloud, in the caregiver's own language. For the doctor: one page in English — the counts first, every day at a glance, every warning, missed doses in the caregiver's own words, and their questions."
+**Say:** "Before the visit, MANJU reads the summary aloud to the caregiver, in their language. And the doctor gets one page in English: how many days each symptom came, a day-by-day chart, every warning, why medicines were missed — in the caregiver's own words — and the questions they wanted to ask."
 
 ---
 
@@ -90,8 +90,8 @@ And the doctor has only a few minutes. So we built MANJU: speak a few seconds a 
 
 **Do:** Click **← वापस जाइए**, then **पैसों की मदद**. Tap **नहीं**, **हाँ**, **पता नहीं**, **नहीं**.
 
-**Say:** "Treatment costs break families. Four yes-or-no questions point them to Ayushman Bharat, cancer funds and helplines, each with its official source."
+**Say:** "Treatment costs break families. Four yes-or-no questions point them to government schemes like Ayushman Bharat, cancer funds and helplines — each with its official source."
 
 **Do:** Stay on the help cards.
 
-**Say:** "MANJU works with no API keys, no login, and stores no audio. Built by voice with Wispr Flow. Speak a few seconds a day — and the doctor sees the whole story."
+**Say:** "No login, and no audio is ever stored. Built by voice with Wispr Flow. MANJU: speak a few seconds a day — and the doctor sees the whole story."
