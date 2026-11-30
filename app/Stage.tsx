@@ -152,9 +152,9 @@ export default function Stage({ children }: { children: ReactNode }) {
 }
 
 const FACTS: { icon: string; title: string; text: string }[] = [
-  { icon: "🗣️", title: "11 Indian languages", text: "Voice in, voice out — for people who can't read or type." },
+  { icon: "🗣️", title: "11 Indian languages", text: "Voice in, voice out — typing is optional." },
   { icon: "🚨", title: "Fixed safety rules", text: "Fever and danger signs from CDC and UKONS guidance — never the AI." },
-  { icon: "🔓", title: "No login, no API keys", text: "Her record stays in her own browser. Works even without the AI." },
+  { icon: "🔓", title: "No login, no API keys", text: "Their record stays in their own browser. Works even without the AI." },
 ];
 
 /** A little sound wave that moves while "she speaks". */
@@ -197,7 +197,7 @@ function About({ onOpen }: { onOpen: () => void }) {
             <span className="text-brand">The doctor hears all three weeks.</span>
           </h1>
           <p className="mt-6 text-xl leading-relaxed text-gray-700">
-            MANJU turns a caregiver&apos;s voice — in her own language — into a safe daily record and a one-page note
+            MANJU turns a caregiver&apos;s voice — in their own language — into a safe daily record and a one-page note
             for the doctor.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -229,7 +229,7 @@ function About({ onOpen }: { onOpen: () => void }) {
             ↓
           </p>
           <div className="rise rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5" style={{ animationDelay: "0.25s" }}>
-            <p className="text-sm font-semibold text-gray-500">MANJU reads it back — nothing is saved until she says yes</p>
+            <p className="text-sm font-semibold text-gray-500">MANJU reads it back — nothing is saved until they say yes</p>
             <div className="mt-2 flex flex-wrap items-center gap-2" lang="hi">
               <span className="rounded-full bg-blue-50 px-3 py-1 text-lg font-bold text-blue-950">🤢 उल्टी (3 बार)</span>
               <span className="rounded-full bg-blue-50 px-3 py-1 text-lg font-bold text-blue-950">🥱 कमज़ोरी</span>
