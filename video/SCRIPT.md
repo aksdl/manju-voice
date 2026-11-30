@@ -8,9 +8,11 @@
 
 **Do:** The **About MANJU** page is on screen.
 
-**Say:** "MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with registration forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor.
+**Say:** "Meet Sunita. She lives in a village near Gorakhpur, and her mother is on chemotherapy — three hours away, in Lucknow. For three weeks at home, her mother vomits, gets weak, one night runs a fever. Nobody writes any of it down. Then at the hospital, Sunita gets a few minutes with the doctor — she's nervous, and she remembers only a little of those three weeks.
 
-And the doctor has only a few minutes. So I built MANJU: speak a few seconds a day, and the doctor sees everything that happened at home. Caregivers just speak, in their own language — typing is optional. MANJU writes it down, warns about danger signs, and turns weeks of notes into one page for the doctor. It starts with cancer care, and works for any long illness cared for at home."
+I've seen this myself. MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor.
+
+So I built MANJU. Speak a few seconds a day, in your own language — and the doctor sees the whole story. MANJU writes it down, warns about danger signs, and turns weeks of notes into one page for the doctor. It starts with cancer care, and works for any long illness cared for at home."
 
 **Do:** Click **Open MANJU →**. The phone view opens on the language menu.
 
@@ -22,7 +24,7 @@ And the doctor has only a few minutes. So I built MANJU: speak a few seconds a d
 
 **Do:** Click **▶ Try the demo**.
 
-**Say:** "A real caregiver sets up once, by voice. For this demo, meet Sunita: her mother is on chemotherapy, three hours from the hospital. I load three weeks of Sunita's diary."
+**Say:** "A real caregiver sets up once, by voice. For this demo, I load three weeks of Sunita's diary."
 
 ---
 
