@@ -118,7 +118,7 @@ export default function Stage({ children }: { children: ReactNode }) {
           <img src="/icon.svg" alt="" width={40} height={40} className="rounded-xl shadow-md" />
           <p className="text-xl font-extrabold tracking-wide text-brand">MANJU</p>
         </div>
-        <p className="mt-6 text-sm font-bold uppercase tracking-widest text-brand">India runs on voice · Healthcare at home</p>
+        <p className="mt-6 text-sm font-bold uppercase tracking-widest text-brand">A voice diary for family caregivers · 11 Indian languages</p>
         <h1 className="mt-2 text-[32px] font-extrabold leading-[1.08] text-ink">
           Speak a few seconds a day.
           <br />
@@ -190,7 +190,7 @@ function About({ onOpen }: { onOpen: () => void }) {
 
       <section className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] items-center gap-10">
         <div>
-          <p className="text-sm font-bold uppercase tracking-widest text-brand">India runs on voice · Healthcare at home</p>
+          <p className="text-sm font-bold uppercase tracking-widest text-brand">A voice diary for family caregivers · 11 Indian languages</p>
           <h1 className="mt-3 text-[clamp(28px,min(5.2vh,2.4vw),42px)] font-extrabold leading-[1.1] text-ink">
             <span className="whitespace-nowrap">Speak a few seconds a day.</span>
             <br />
