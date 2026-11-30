@@ -8,6 +8,7 @@
 // The doctor report is a full page (A4, for the doctor's desk), so it is never framed.
 
 import { usePathname } from "next/navigation";
+import { stopSpeaking } from "@/lib/speech";
 import { useEffect, useState, type ReactNode } from "react";
 
 const VIEW_KEY = "manju.view"; // "about" | "phone" | "web"
@@ -87,7 +88,10 @@ export default function Stage({ children }: { children: ReactNode }) {
     <div className="fixed bottom-4 left-4 z-40 hidden items-center gap-2 lg:flex print:hidden" lang="en">
       <button
         type="button"
-        onClick={() => setView("about")}
+        onClick={() => {
+          stopSpeaking();
+          setView("about");
+        }}
         className="press flex items-center gap-1 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-md ring-1 ring-black/10"
       >
         <span aria-hidden="true">ℹ️</span> About

@@ -347,6 +347,7 @@ export default function Home({
     () => () => {
       listenId.current++;
       listener.current?.cancel();
+      stopSpeaking(); // leaving Home: MANJU stops talking
     },
     [],
   );

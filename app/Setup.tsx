@@ -172,8 +172,11 @@ export default function Setup({
       if (alive && !startedRef.current && (await canAutoplay()) && alive && !startedRef.current) start();
     });
     return () => {
+      // Leaving the menu (e.g. back to "About"): MANJU stops talking at once, and nothing plays later.
       alive = false;
+      menuOpen.current = false;
       listener.current?.cancel();
+      stopSpeaking();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -532,7 +535,20 @@ export default function Setup({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.svg" alt="" width={48} height={48} className="rounded-xl shadow-sm" />
           <span className="text-[28px] font-extrabold tracking-wide text-brand">MANJU</span>
-          {started ? (
+          {started && saying !== null ? (
+            <button
+              type="button"
+              onClick={() => {
+                stopVoice();
+                setSaying(null);
+                repeatsLeft.current = 0; // no "press 🔁" hint after a stop
+              }}
+              className="press ml-auto flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl font-semibold shadow-sm ring-1 ring-black/10"
+              aria-label="Stop / रोकिए"
+            >
+              ⏹ <span lang="hi" className="text-lg">रोकिए</span>
+            </button>
+          ) : started ? (
             <button
               type="button"
               onClick={() => {
