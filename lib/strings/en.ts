@@ -104,6 +104,8 @@ export const ui = {
   sourcesLink: "Sources & safety",
   weekTitle: "Last 7 days",
   todayDone: "Today's check-in is saved",
+  dayNothing: "Nothing was written down on this day.",
+  closeDay: "Close",
   next: "Next",
   tagline: "Just speak each day. MANJU writes it down, warns about danger signs, and makes a report for the doctor.",
   speakLanguage: "Or just say something in your language",

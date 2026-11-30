@@ -36,6 +36,7 @@ import {
   SILENCE_CHECKIN_MS,
   SILENCE_SHORT_MS,
   SILENCE_STOP_MS,
+  releaseMic,
   repeatLast,
   sarvamReady,
   speak,
@@ -111,6 +112,15 @@ function splitTemplate(hiLine: string, enLine: string, slot: string) {
   return { start: { hi: hs.trim(), en: es.trim() }, end: { hi: he.replace(/^[।.]\s*/, "").trim(), en: ee.replace(/^[।.]\s*/, "").trim() } };
 }
 
+/** "मंगलवार, 24 नवंबर" — a day in her language's own date format. */
+function dayLabel(date: Date, lang: string): string {
+  try {
+    return new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(date);
+  }
+}
+
 /** "रविवार, 29 नवंबर" — today in her language's own date format. */
 function todayLabel(lang: string): string {
   try {
@@ -158,6 +168,26 @@ export default function Home({
   const [carer, setCarer] = useState<"ask" | "ok" | "hard" | null>(null); // weekly "how are you?"
   const [week, setWeek] = useState<WeekDay[]>([]); // last 7 days for the dots
   const [todayChips, setTodayChips] = useState<{ icon: string; hi: string; en: string }[]>([]); // what she told today
+  const [dayView, setDayView] = useState<WeekDay | null>(null); // the day whose card is open
+  const [dayChips, setDayChips] = useState<{ icon: string; hi: string; en: string }[]>([]);
+  /** Tap a day: its card, read aloud (the same day again closes it). */
+  const openDay = (d: WeekDay) => {
+    cancelListening();
+    if (dayView?.key === d.key) {
+      stopSpeaking();
+      return setDayView(null);
+    }
+    const seen = new Set<string>();
+    const chips = loadCheckIns()
+      .filter((c) => dayKey(new Date(c.at)) === d.key)
+      .flatMap((c) => readbackChips(c.entry))
+      .filter((c) => (seen.has(c.hi) ? false : (seen.add(c.hi), true)))
+      .filter((c, _i, list) => c.icon !== ICONS.noProblem || list.every((x) => x.icon === ICONS.noProblem));
+    setDayChips(chips);
+    setDayView(d);
+    const date = dayLabel(d.date, getReplyLang());
+    speak(chips.length > 0 ? [date, ...chips.map((c) => ({ hi: c.hi, en: c.en }))] : [date, { hi: hiUi.dayNothing, en: ui.dayNothing }]);
+  };
   const refreshWeek = () => {
     const all = loadCheckIns();
     setWeek(lastDays(all, loadWarnings()));
@@ -962,6 +992,7 @@ export default function Home({
                   onChange={(e) => setTyped(e.target.value)}
                   rows={2}
                   autoFocus
+                  onFocus={() => releaseMic()}
                   placeholder={hiUi.typePlaceholder}
                   className="w-full rounded-2xl border-2 border-white/40 bg-white px-4 py-3 text-[20px] text-ink shadow-sm focus:border-blue-300 focus:outline-none"
                 />
@@ -972,7 +1003,12 @@ export default function Home({
             ) : (
               <button
                 type="button"
-                onClick={() => setTyping(true)}
+                onClick={() => {
+                  cancelListening();
+                  stopSpeaking();
+                  releaseMic(); // free for Wispr Flow / the keyboard's mic
+                  setTyping(true);
+                }}
                 className="press flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-lg font-semibold text-white ring-1 ring-white/30"
               >
                 <span aria-hidden="true">⌨️</span>
@@ -1079,7 +1115,66 @@ export default function Home({
 
         <>
             {week.length > 0 ? (
-              <WeekStrip days={week} lang={replyLang} title={{ hi: hiUi.weekTitle, en: ui.weekTitle }} href="/report" />
+              <>
+              <WeekStrip
+                days={week}
+                lang={replyLang}
+                title={{ hi: hiUi.weekTitle, en: ui.weekTitle }}
+                href="/report"
+                onDay={openDay}
+                selected={dayView?.key ?? null}
+              />
+              {dayView ? (
+                // One day, in her language: what she told MANJU that day (or that nothing was written down).
+                <section className="rise rounded-3xl bg-white p-4 shadow-sm ring-2 ring-blue-500/30" aria-live="polite" data-day-card>
+                  <div className="flex items-start gap-2">
+                    <p className="flex-1 text-lg font-bold text-brand" lang={replyLang.split("-")[0]}>
+                      {dayLabel(dayView.date, replyLang)}
+                      {dayView.status === "red" || dayView.status === "amber" ? (
+                        <span
+                          className={`ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full align-middle text-sm font-bold ${
+                            dayView.status === "red" ? "bg-red-600 text-white" : "bg-amber-400 text-gray-900"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {dayView.status === "red" ? "!" : "•"}
+                        </span>
+                      ) : null}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopSpeaking();
+                        setDayView(null);
+                      }}
+                      className="press flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-lg"
+                      aria-label={ui.closeDay}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  {dayChips.length > 0 ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {dayChips.map((c) => (
+                        <span key={c.hi} className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-base font-semibold text-blue-950">
+                          <span aria-hidden="true">{c.icon}</span>
+                          <InlineLine hi={c.hi} en={c.en} />
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <HindiLine className="mt-2 text-lg text-gray-700" hi={hiUi.dayNothing} en={ui.dayNothing} hints={hints} />
+                  )}
+                  <Link
+                    href="/report"
+                    onClick={() => stopSpeaking()}
+                    className="press mt-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue-50 px-4 text-base font-bold text-brand"
+                  >
+                    <span aria-hidden="true">📋</span> <InlineLine hi={hiUi.reportButton} en={ui.reportButton} />
+                  </Link>
+                </section>
+              ) : null}
+              </>
             ) : null}
             <div className="grid grid-cols-2 gap-3">
               <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />

@@ -123,6 +123,7 @@ export const hiUi = {
   // Redesign (29 Nov 2026). DRAFT by Claude Code, for the team's review.
   weekTitle: "पिछले 7 दिन",
   todayDone: "आज की बात लिख ली है",
+  dayNothing: "इस दिन कुछ नहीं लिखा गया।", // DRAFT (30 Nov 2026): a day with no check-in, on the day card
   next: "आगे",
   tagline: "रोज़ बस बोलिए। MANJU लिख लेगी, ख़तरे पर बताएगी, और डॉक्टर के लिए रिपोर्ट बनाएगी।",
   speakLanguage: "या अपनी भाषा में कुछ भी बोलिए", // welcome mic: choose the language by speaking; DRAFT

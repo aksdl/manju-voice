@@ -460,6 +460,17 @@ function micStream(): Promise<MediaStream | null> {
   return sharedStream;
 }
 
+/**
+ * Let go of the microphone now (she is typing — or dictating with Wispr Flow or her keyboard's mic, which
+ * need the mic for themselves). MANJU's own mic button opens it again.
+ */
+export function releaseMic(): void {
+  clearTimeout(streamIdleTimer);
+  const s = sharedStream;
+  sharedStream = null;
+  void s?.then((st) => st?.getTracks().forEach((t) => t.stop()));
+}
+
 function releaseMicLater(): void {
   clearTimeout(streamIdleTimer);
   streamIdleTimer = setTimeout(() => {

@@ -125,7 +125,21 @@ export function Toast({ tone, line, hints }: { tone: "ok" | "info" | "warn"; lin
 }
 
 /** The last 7 days as dots: blue = checked in, yellow = call today, red = urgent. Tap → report. */
-export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: string; title: Line; href: string }) {
+export function WeekStrip({
+  days,
+  lang,
+  title,
+  href,
+  onDay,
+  selected,
+}: {
+  days: WeekDay[];
+  lang: string;
+  title: Line;
+  href: string;
+  onDay?: (d: WeekDay) => void; // tap a day: that day's card
+  selected?: string | null; // the day whose card is open
+}) {
   const dot = {
     red: "bg-red-600 text-white",
     amber: "bg-amber-400 text-gray-900",
@@ -144,16 +158,23 @@ export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: 
     dayNum = new Intl.DateTimeFormat("en-IN", { day: "numeric" });
   }
   return (
-    <Link href={href} className="press block rounded-3xl bg-white p-4 shadow-[0_8px_24px_-16px_rgba(30,58,138,0.45)] ring-1 ring-black/5" aria-label={title.en}>
-      <p className="mb-3 flex items-center justify-between text-sm font-semibold text-gray-600">
+    <div className="block rounded-3xl bg-white p-4 shadow-[0_8px_24px_-16px_rgba(30,58,138,0.45)] ring-1 ring-black/5">
+      <Link href={href} className="press mb-3 flex items-center justify-between text-sm font-semibold text-gray-600" aria-label={title.en}>
         <InlineLine hi={title.hi} en={title.en} />
         <span className="text-lg text-gray-300" aria-hidden="true">
           →
         </span>
-      </p>
+      </Link>
       <div className="grid grid-cols-7 gap-1">
         {days.map((d) => (
-          <div key={d.key} className="flex flex-col items-center gap-1">
+          <button
+            key={d.key}
+            type="button"
+            onClick={() => onDay?.(d)}
+            aria-label={d.date.toDateString()}
+            aria-pressed={selected === d.key}
+            className={`press flex flex-col items-center gap-1 rounded-2xl py-1 ${selected === d.key ? "bg-blue-50 ring-2 ring-blue-500" : ""}`}
+          >
             <span
               className={`flex h-9 w-9 items-center justify-center rounded-full text-base font-bold ${dot[d.status]} ${
                 d.today ? "outline-2 outline-offset-2 outline-brand" : ""
@@ -165,10 +186,10 @@ export function WeekStrip({ days, lang, title, href }: { days: WeekDay[]; lang: 
               <span className="text-xs">{fmt.format(d.date)}</span>
               <span className="text-sm font-semibold">{dayNum.format(d.date)}</span>
             </span>
-          </div>
+          </button>
         ))}
       </div>
-    </Link>
+    </div>
   );
 }
 
