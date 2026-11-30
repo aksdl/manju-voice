@@ -8,6 +8,12 @@
 
 import { logSarvamError, MAX_AUDIO_BYTES, SARVAM_STT_URL, SARVAM_TIMEOUT_MS, sarvamKey, STT_MODEL } from "@/lib/sarvam";
 
+// Words a caregiver uses for the symptoms MANJU knows (biases recognition; never forces a word).
+const HINDI_KEYTERMS = [
+  "दस्त", "उल्टी", "बुखार", "कमज़ोरी", "दर्द", "साँस", "खून", "छाले", "गोली", "दवा", "डिग्री", "थर्मामीटर", "कीमो",
+  "भूख", "नींद", "बेहोश", "पेशाब", "सीने में दर्द", "जी मचला", "पॉइंट",
+];
+
 // Sarvam's speech-to-text language codes (docs, 29 Nov 2026).
 const STT_LANGS = new Set([
   "hi-IN", "bn-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN", "en-IN", "gu-IN", "as-IN", "ur-IN",
@@ -57,8 +63,15 @@ export async function POST(req: Request) {
     const form = new FormData();
     form.append("file", audio, `checkin.${ext}`);
     form.append("model", STT_MODEL);
-    form.append("mode", mode);
+    // "codemix": her words as she says them — Hindi in Devanagari, English words in English
+    // ("chemo", "report"), which is how caregivers speak. (Tested 30 Nov 2026: same or better than
+    // "transcribe" on short check-ins.) "translate" stays as is (short answers in other languages).
+    form.append("mode", mode === "transcribe" ? "codemix" : mode);
     form.append("language_code", language);
+    // Hindi: nudge the model towards the symptom words MANJU listens for (saaras:v4 "keyterms").
+    if (mode === "transcribe" && (language === "hi-IN" || (language === "unknown" && expected === "hi-IN"))) {
+      form.append("keyterms", JSON.stringify(HINDI_KEYTERMS));
+    }
     const res = await fetch(SARVAM_STT_URL, {
       method: "POST",
       headers: { "api-subscription-key": key },
