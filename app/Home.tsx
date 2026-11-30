@@ -825,7 +825,7 @@ export default function Home({
   const messageBox = message ? <Toast tone={message.tone} line={message.line} hints={hints} /> : null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-5 p-5 pb-32">
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-5 p-5 pb-32 desk:max-w-6xl desk:px-10">
       <AppHeader
         right={
           <>
@@ -875,7 +875,8 @@ export default function Home({
       ) : null}
 
       {phase === "home" ? (
-        <>
+        <div className="flex flex-col gap-5 desk:grid desk:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] desk:items-start desk:gap-8">
+          <div className="flex flex-col gap-5">
           {messageBox}
           {/* The one thing to do here: a calm blue panel with today's question and the mic. */}
           <section className="rise relative overflow-hidden rounded-[32px] bg-gradient-to-b from-blue-700 via-blue-800 to-blue-950 p-5 pb-6 text-white shadow-[0_24px_48px_-24px_rgba(30,58,138,0.9)]">
@@ -981,20 +982,124 @@ export default function Home({
             </div>
           </section>
 
-          {showTip ? (
-            <div className="rise flex items-center gap-3 rounded-3xl bg-amber-50 p-4 ring-1 ring-amber-600/30">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-2xl" aria-hidden="true">
-                🌡️
-              </span>
-              <HindiLine className="text-[19px] font-semibold leading-snug" hi={hi.thermometerTip} en={enHints.thermometerTip} hints={hints} />
-            </div>
-          ) : null}
-
           {liveTranscript}
 
           {showTapButtons ? <TapButtons hints={hints} onTap={tapSymptom} /> : null}
+          </div>
+          {/* Right column on a laptop; below the panel on a phone. */}
+          <div className="flex flex-col gap-5">
+            {showTip ? (
+              <div className="rise flex items-center gap-3 rounded-3xl bg-amber-50 p-4 ring-1 ring-amber-600/30">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-2xl" aria-hidden="true">
+                  🌡️
+                </span>
+                <HindiLine className="text-[19px] font-semibold leading-snug" hi={hi.thermometerTip} en={enHints.thermometerTip} hints={hints} />
+              </div>
+            ) : null}
+
+        {carer ? (
+          // For the caregiver herself. Private: only the date is kept, never her answer.
+          <section className="rise rounded-3xl bg-gradient-to-br from-purple-50 to-white p-5 shadow-sm ring-1 ring-purple-700/20">
+            {carer === "ask" ? (
+              <>
+                <HindiLine className="text-[22px] font-semibold" hi={fill(hi.carerAsk, vars)} en={fill(enHints.carerAsk, varsEn)} hints={hints} />
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markCarerCheckDone();
+                      setCarer("ok");
+                      speak({ hi: hi.carerOkReply, en: enHints.carerOkReply });
+                    }}
+                    className="press flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[22px] font-bold shadow-sm ring-1 ring-purple-700/30"
+                  >
+                    <span className="text-4xl" aria-hidden="true">🙂</span>
+                    <HindiLine hi={hi.carerOk} en={enHints.carerOk} hints={hints} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markCarerCheckDone();
+                      setCarer("hard");
+                      speak({ hi: hi.carerHardReply, en: enHints.carerHardReply });
+                    }}
+                    className="press flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[22px] font-bold shadow-sm ring-1 ring-purple-700/30"
+                  >
+                    <span className="text-4xl" aria-hidden="true">😔</span>
+                    <HindiLine hi={hi.carerHard} en={enHints.carerHard} hints={hints} />
+                  </button>
+                </div>
+              </>
+            ) : carer === "ok" ? (
+              <HindiLine className="rise text-[22px] font-semibold" hi={hi.carerOkReply} en={enHints.carerOkReply} hints={hints} />
+            ) : (
+              <div className="rise">
+                <HindiLine className="text-[21px] font-semibold" hi={hi.carerHardReply} en={enHints.carerHardReply} hints={hints} />
+                <a
+                  href="tel:14416"
+                  className="press mt-4 flex min-h-16 items-center justify-center rounded-2xl bg-purple-800 px-4 text-center text-xl font-bold text-white"
+                >
+                  <HindiLine hi={`📞 ${hi.callTeleManas}`} en={enHints.callTeleManas} hints={hints} hintClassName="text-purple-100" />
+                </a>
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {financeOffer ? (
+          // From her third day: a gentle, one-time offer (the team's Round-1 "day 3" idea).
+          <section className="rise rounded-3xl bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm ring-1 ring-emerald-700/20">
+            <div className="flex items-start gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-2xl font-bold text-white" aria-hidden="true">
+                ₹
+              </span>
+              <HindiLine className="text-[20px] font-semibold" hi={financeUi.offer.hi} en={financeUi.offer.en} hints={hints} />
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <Link
+                href="/help"
+                onClick={() => stopSpeaking()}
+                className="press flex min-h-16 items-center justify-center rounded-2xl bg-emerald-700 px-3 text-center text-xl font-bold text-white"
+              >
+                <HindiLine hi={financeUi.homeButton.hi} en={financeUi.homeButton.en} hints={hints} hintClassName="text-emerald-100" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  closeFinanceOffer();
+                  setFinanceOffer(false);
+                }}
+                className="press min-h-16 rounded-2xl bg-white px-3 text-xl font-semibold ring-1 ring-black/10"
+              >
+                <HindiLine hi={financeUi.later.hi} en={financeUi.later.en} hints={hints} />
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        <>
+            {week.length > 0 ? (
+              <WeekStrip days={week} lang={replyLang} title={{ hi: hiUi.weekTitle, en: ui.weekTitle }} href="/report" />
+            ) : null}
+            <div className="grid grid-cols-2 gap-3">
+              <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />
+              <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} highlight={guide === "money"} />
+            </div>
         </>
+
+        {demoLoaded ? (
+          <p lang="en" className="text-center text-base text-gray-700" role="status">
+            {ui.demoLoaded}
+          </p>
+        ) : null}
+
+
+          </div>
+        </div>
       ) : null}
+
+      {/* The other steps: one centred column on a laptop. */}
+      <div className="flex flex-col gap-5 empty:hidden desk:mx-auto desk:w-full desk:max-w-2xl">
 
       {phase === "thinking" ? <Thinking line={{ hi: hi.thinking, en: enHints.thinking }} hints={hints} /> : null}
 
@@ -1075,103 +1180,7 @@ export default function Home({
         </>
       ) : null}
 
-      {phase === "home" && carer ? (
-        // For the caregiver herself. Private: only the date is kept, never her answer.
-        <section className="rise rounded-3xl bg-gradient-to-br from-purple-50 to-white p-5 shadow-sm ring-1 ring-purple-700/20">
-          {carer === "ask" ? (
-            <>
-              <HindiLine className="text-[22px] font-semibold" hi={fill(hi.carerAsk, vars)} en={fill(enHints.carerAsk, varsEn)} hints={hints} />
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    markCarerCheckDone();
-                    setCarer("ok");
-                    speak({ hi: hi.carerOkReply, en: enHints.carerOkReply });
-                  }}
-                  className="press flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[22px] font-bold shadow-sm ring-1 ring-purple-700/30"
-                >
-                  <span className="text-4xl" aria-hidden="true">🙂</span>
-                  <HindiLine hi={hi.carerOk} en={enHints.carerOk} hints={hints} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    markCarerCheckDone();
-                    setCarer("hard");
-                    speak({ hi: hi.carerHardReply, en: enHints.carerHardReply });
-                  }}
-                  className="press flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white text-[22px] font-bold shadow-sm ring-1 ring-purple-700/30"
-                >
-                  <span className="text-4xl" aria-hidden="true">😔</span>
-                  <HindiLine hi={hi.carerHard} en={enHints.carerHard} hints={hints} />
-                </button>
-              </div>
-            </>
-          ) : carer === "ok" ? (
-            <HindiLine className="rise text-[22px] font-semibold" hi={hi.carerOkReply} en={enHints.carerOkReply} hints={hints} />
-          ) : (
-            <div className="rise">
-              <HindiLine className="text-[21px] font-semibold" hi={hi.carerHardReply} en={enHints.carerHardReply} hints={hints} />
-              <a
-                href="tel:14416"
-                className="press mt-4 flex min-h-16 items-center justify-center rounded-2xl bg-purple-800 px-4 text-center text-xl font-bold text-white"
-              >
-                <HindiLine hi={`📞 ${hi.callTeleManas}`} en={enHints.callTeleManas} hints={hints} hintClassName="text-purple-100" />
-              </a>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {phase === "home" && financeOffer ? (
-        // From her third day: a gentle, one-time offer (the team's Round-1 "day 3" idea).
-        <section className="rise rounded-3xl bg-gradient-to-br from-emerald-50 to-white p-5 shadow-sm ring-1 ring-emerald-700/20">
-          <div className="flex items-start gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-2xl font-bold text-white" aria-hidden="true">
-              ₹
-            </span>
-            <HindiLine className="text-[20px] font-semibold" hi={financeUi.offer.hi} en={financeUi.offer.en} hints={hints} />
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Link
-              href="/help"
-              onClick={() => stopSpeaking()}
-              className="press flex min-h-16 items-center justify-center rounded-2xl bg-emerald-700 px-3 text-center text-xl font-bold text-white"
-            >
-              <HindiLine hi={financeUi.homeButton.hi} en={financeUi.homeButton.en} hints={hints} hintClassName="text-emerald-100" />
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                closeFinanceOffer();
-                setFinanceOffer(false);
-              }}
-              className="press min-h-16 rounded-2xl bg-white px-3 text-xl font-semibold ring-1 ring-black/10"
-            >
-              <HindiLine hi={financeUi.later.hi} en={financeUi.later.en} hints={hints} />
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {phase === "home" ? (
-        <>
-          {week.length > 0 ? (
-            <WeekStrip days={week} lang={replyLang} title={{ hi: hiUi.weekTitle, en: ui.weekTitle }} href="/report" />
-          ) : null}
-          <div className="grid grid-cols-2 gap-3">
-            <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />
-            <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} highlight={guide === "money"} />
-          </div>
-        </>
-      ) : null}
-
-      {phase === "home" && demoLoaded ? (
-        <p lang="en" className="text-center text-base text-gray-700" role="status">
-          {ui.demoLoaded}
-        </p>
-      ) : null}
+      </div>
 
       <footer className="mt-auto flex flex-col items-center gap-3 pt-4 text-center">
         <div className="flex flex-wrap items-center justify-center gap-2">

@@ -1,12 +1,15 @@
 "use client";
 
-// On a laptop (judges open http://localhost:3000 there), the app is shown inside a phone frame, with a
-// short English panel beside it: what MANJU is and how to try it. On a phone, and when printing, this
-// wrapper disappears (display: contents) and the app is exactly as before.
+// On a laptop (judges open http://localhost:3000 there) the app is a full-screen web app by default.
+// A small toggle (bottom-left) switches to "📱 Phone view": the app inside a phone frame (how Sunita sees
+// it on her phone), with a short English panel beside it: what MANJU is and how to try it. The choice is
+// remembered. On a phone, and when printing, none of this shows and the app is exactly as before.
 // The doctor report is a full page (A4, for the doctor's desk), so it is never framed.
 
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+const VIEW_KEY = "manju.view"; // "phone" | "web"
 
 // The phone is laid out at a real phone's size (412 × 800) and then zoomed to fill the window's height,
 // so it is as big as the screen allows without being stretched (at most 1.4×, at least 1×).
@@ -36,6 +39,28 @@ const STEPS: { text: ReactNode }[] = [
 
 export default function Stage({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    try {
+      setPhone(localStorage.getItem(VIEW_KEY) === "phone");
+    } catch {
+      // no storage: full screen
+    }
+  }, []);
+  const framed = phone && !path?.startsWith("/report");
+  // The page's "desk" styles (wide layout) switch off in phone view.
+  useEffect(() => {
+    document.documentElement.classList.toggle("phone-view", framed);
+  }, [framed]);
+  const toggle = () => {
+    const next = !phone;
+    setPhone(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next ? "phone" : "web");
+    } catch {
+      // not remembered
+    }
+  };
   useEffect(() => {
     const fit = () => {
       const byHeight = (window.innerHeight - 48) / PHONE_H;
@@ -48,8 +73,28 @@ export default function Stage({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("resize", fit);
   }, []);
   if (path?.startsWith("/report")) return <>{children}</>;
+  const toggleButton = (
+    <button
+      type="button"
+      onClick={toggle}
+      lang="en"
+      className="press fixed bottom-4 left-4 z-40 hidden items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-md ring-1 ring-black/10 lg:flex print:hidden"
+      aria-label={phone ? "Show as a full-screen web app" : "Show as it looks on a phone"}
+    >
+      <span aria-hidden="true">{phone ? "🖥️" : "📱"}</span> {phone ? "Full screen" : "Phone view"}
+    </button>
+  );
+  if (!framed) {
+    return (
+      <>
+        {children}
+        {toggleButton}
+      </>
+    );
+  }
   return (
     <div className="stage">
+      {toggleButton}
       <aside className="stage-aside" lang="en" aria-label="About MANJU">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* desk: a laptop-wide screen in full-screen mode (not the 📱 phone view, see app/Stage.tsx). */
+@custom-variant desk {
+  @media (min-width: 1024px) {
+    &:where(html:not(.phone-view) *) {
+      @slot;
+    }
+  }
+}
+
 /* MANJU look: warm, calm background; deep blue for voice; red only for danger. */
 @theme {
   --color-paper: #faf7f2;

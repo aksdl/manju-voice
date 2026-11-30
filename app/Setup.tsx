@@ -460,7 +460,7 @@ export default function Setup({
       </button>
     );
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-5 p-6">
+      <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-5 p-6 desk:max-w-4xl">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.svg" alt="" width={48} height={48} className="rounded-xl shadow-sm" />
@@ -480,7 +480,7 @@ export default function Setup({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3">
+        <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
           {MAIN_MENU.map((m) => (
             <NumberButton key={m.n} m={m} />
           ))}
