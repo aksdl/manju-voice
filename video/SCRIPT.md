@@ -18,7 +18,7 @@ I've experienced this myself. My mother fought cancer three times, and we lost h
 
 **Do:** The **About MANJU** page is on screen.
 
-**Say:** "So I built MANJU. Speak a few seconds a day, in your own language — and the doctor sees the whole story. MANJU writes it down, warns about danger signs, and turns weeks of notes into one page for the doctor. It starts with cancer care, and works for any long illness cared for at home."
+**Say:** "So let's come to the app. The caregiver — or the patient — speaks for a few seconds a day, in their own language, and the doctor sees the whole story. MANJU writes everything down, warns about danger signs, and turns weeks of notes into a one-page summary for the doctor. It starts with cancer care, and works for any long illness cared for at home."
 
 **Do:** Click **Open MANJU →**. The phone view opens on the language menu.
 
