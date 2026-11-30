@@ -8,9 +8,9 @@
 
 Record this in **Windows Sound Recorder**. The video shows the story cards while you speak.
 
-**Say:** "Meet Sunita. She lives in a village near Gorakhpur, and her mother is on chemotherapy — three hours away, in Lucknow. Chemo sessions are often three to four weeks apart. In those weeks at home, her mother vomits, gets weak, one night runs a fever. Nobody writes any of it down — Sunita is busy caring, tired and worried, and writing is hard for her. Who keeps a diary in a crisis? Then at the hospital, Sunita gets a few minutes with the doctor — she's nervous, and she remembers only a little of those weeks.
+**Say:** "Consider the situation of Sunita. She lives in a village near Gorakhpur, and her mother is undergoing cancer treatment — chemotherapy. Chemo sessions are often three to four weeks apart. In those weeks at home, her mother vomits, gets weak, and one night runs a fever. Nobody writes any of it down. Sunita is busy caring, she's tired and worried, and writing is hard for her. Who keeps a diary in a crisis? Then at the hospital, Sunita gets a few minutes with the doctor. She's nervous, she remembers only a little of those weeks — and her mother is too unwell to explain.
 
-I've seen this myself. MANJU is named after my mother, Manju, who fought cancer three times. In those years in hospitals with her, I watched families from villages struggle — with forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor."
+I've experienced this myself. My mother fought cancer three times, and we lost her last year. In hospitals with her, I watched families from rural backgrounds struggle — with forms, with explaining to the doctor what happened at home, with keeping track of medicines. Even I sometimes forgot what I had to tell the doctor about those three weeks. That's why this app carries her name — MANJU."
 
 ---
 
