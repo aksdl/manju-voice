@@ -4,13 +4,17 @@
 
 ---
 
-## Clip 1 — Language menu
+## Clip 1 — About MANJU, then the language menu
 
-**Do:** Language menu on screen.
+**Do:** The **About MANJU** page is on screen.
 
 **Say:** "In India, a hospital visit often gets just a few minutes with the doctor. But the weeks between visits are where an illness really happens — and at home, nothing is written down. Sunita is thirty-two. Her mother is on chemotherapy, three hours from the hospital. Sunita can't type, and in front of the doctor she remembers only part of three weeks.
 
 This is MANJU: a voice diary for families caring for someone at home. She just speaks, in her own language — no reading, no typing. MANJU writes it down, warns her about danger signs, and gives the doctor the whole story on one page. We built it first for cancer care, but the same idea works for any long illness cared for at home — TB, dialysis, diabetes, a pregnancy, an elderly parent."
+
+**Do:** Click **Open MANJU →**. The phone view opens on the language menu.
+
+**Say:** "MANJU is built for her phone — and also works as a full web app on a laptop."
 
 **Do:** Click **🔊 सुनिए**. Let MANJU say three lines.
 

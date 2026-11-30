@@ -201,7 +201,8 @@ a {
   display: none;
 }
 @media screen and (min-width: 1024px) {
-  body:has(.stage) {
+  body:has(.stage),
+  body:has(.about) {
     background:
       radial-gradient(1200px 600px at 10% -10%, #dbe6ff 0%, transparent 60%),
       radial-gradient(900px 600px at 110% 110%, #fde7d3 0%, transparent 55%),
