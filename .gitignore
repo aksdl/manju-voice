@@ -19,3 +19,8 @@ Thumbs.db
 
 # Personal notes, not part of the app
 my_style.md
+
+# Video work files (large)
+video/voice/
+video/out/
+video/clips/
