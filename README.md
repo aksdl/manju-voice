@@ -2,6 +2,8 @@
 
 **MANJU** (Making A Nurturing Journey Understandable) lets a caregiver who cannot type **speak a few seconds a day in her own language**. MANJU writes it down, reads it back, warns her about danger signs with fixed medical rules, and turns three weeks into **one page the doctor can read in a minute**.
 
+**Live link (all 11 languages, Sarvam on): https://manju-948261566688.asia-south1.run.app** — open it in Chrome and allow the microphone. Running it locally with `docker compose up` needs no keys, but then only Hindi and English are available (see [Languages and the Sarvam key](#languages-and-the-sarvam-key)).
+
 Theme: healthcare access. Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon (Round 2, extending our Round 1 idea).
 
 ## Run it
@@ -64,6 +66,6 @@ All optional (see `.env.example`). API keys stay on the server; the browser neve
 
 ## Tech
 
-Next.js (App Router) + TypeScript + Tailwind, one service, `localStorage` for data. Docker: multi-stage `node:20-alpine`, `output: "standalone"`.
+Next.js (App Router) + TypeScript + Tailwind, one service, `localStorage` for data. Docker: multi-stage `node:20-alpine`, `output: "standalone"`. The live link runs the same Dockerfile on Google Cloud Run (Mumbai); the Sarvam key is kept in Google Secret Manager, never in the code.
 
 `npm test` runs the parser, warning-rule, demo-data, report, setup-voice and cost-help tests (Node 22.18 or newer, no extra packages).
