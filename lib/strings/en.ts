@@ -97,6 +97,7 @@ export const ui = {
   printButton: "Print / Save as PDF",
   shareWhatsApp: "Share on WhatsApp",
   copyText: "Copy as text",
+  doctorView: "Doctor: open on your phone",
   visitDone: "Doctor visit done — clear questions",
   englishHints: "English hints",
   noSpeechSupport: "Voice input needs Google Chrome. Please open this page in Chrome.",

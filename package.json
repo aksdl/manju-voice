@@ -6,11 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/parser/keywords.test.ts lib/rules.test.ts lib/followup.test.ts lib/report.test.ts lib/finance.test.ts lib/setupVoice.test.ts lib/parser/commands.test.ts"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/parser/keywords.test.ts lib/rules.test.ts lib/followup.test.ts lib/report.test.ts lib/finance.test.ts lib/setupVoice.test.ts lib/parser/commands.test.ts lib/share.test.ts"
   },
   "dependencies": {
     "next": "16.4.6",
     "openai": "7.65.0",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
