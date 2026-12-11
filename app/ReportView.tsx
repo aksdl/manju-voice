@@ -69,7 +69,7 @@ export default function ReportView({
         ) : null}
       </header>
 
-      {report.rows.length === 0 && report.questions.length === 0 ? (
+      {report.rows.length === 0 && report.questions.length === 0 && report.doctorNotes.length === 0 ? (
         <p className="my-8 text-xl">No check-ins saved yet.</p>
       ) : (
         <>
@@ -126,6 +126,20 @@ export default function ReportView({
               </ol>
             )}
           </section>
+
+          {report.doctorNotes.length > 0 ? (
+            <section className="mb-3 border border-gray-400 p-2">
+              <h2 className="font-bold">Doctor&apos;s instructions — recorded by the caregiver</h2>
+              <ol className="mt-1 list-decimal pl-6">
+                {report.doctorNotes.map((n) => (
+                  <li key={n.at + n.text}>
+                    <span lang="hi">“{n.text}”</span>{" "}
+                    <span className="text-sm text-gray-600">({fmtDateTime(n.at)})</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           {gridRows.length > 0 ? <DayGrid report={report} rows={gridRows} /> : null}
 

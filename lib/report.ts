@@ -4,7 +4,7 @@
 
 import type { SymptomName } from "./parser/types";
 import type { WarningReason } from "./rules";
-import { dayKey, type CheckIn, type DoctorQuestion, type Profile, type WarningLog } from "./storage.ts";
+import { dayKey, type CheckIn, type DoctorNote, type DoctorQuestion, type Profile, type WarningLog } from "./storage.ts";
 
 export type ReportSymptom = Exclude<SymptomName, "other">;
 
@@ -60,6 +60,7 @@ export type Report = {
   missedDoses: { at: string; reason: string | null }[];
   warnings: { at: string; reasons: string[]; callTappedAt: string[]; level: "red" | "amber" }[];
   questions: { at: string; text: string }[]; // her questions for the doctor, in her words
+  doctorNotes: { at: string; text: string }[]; // the doctor's own spoken instructions, as recorded
   isDemo: boolean;
 };
 
@@ -86,7 +87,12 @@ export function warningReasonText(r: WarningReason): string {
   }
 }
 
-export function buildReport(checkIns: CheckIn[], warnings: WarningLog[], questions: DoctorQuestion[] = []): Report {
+export function buildReport(
+  checkIns: CheckIn[],
+  warnings: WarningLog[],
+  questions: DoctorQuestion[] = [],
+  doctorNotes: DoctorNote[] = [],
+): Report {
   const sorted = [...checkIns].sort((a, b) => a.at.localeCompare(b.at));
 
   // One row per day that has check-ins.
@@ -169,7 +175,8 @@ export function buildReport(checkIns: CheckIn[], warnings: WarningLog[], questio
         level: w.level ?? "red",
       })),
     questions: [...questions].sort((a, b) => a.at.localeCompare(b.at)).map((q) => ({ at: q.at, text: q.text })),
-    isDemo: sorted.some((c) => c.demo === true),
+    doctorNotes: [...doctorNotes].sort((a, b) => a.at.localeCompare(b.at)).map((n) => ({ at: n.at, text: n.text })),
+    isDemo: sorted.some((c) => c.demo === true) || doctorNotes.some((n) => n.demo === true),
   };
 }
 
@@ -209,6 +216,10 @@ export function reportText(report: Report, profile: Profile | null, patientEn: s
   if (report.questions.length > 0) {
     lines.push("", "*Her questions for the doctor (her words)*");
     for (const q of report.questions) lines.push(`• ${fmtShort(q.at)}: “${q.text}”`);
+  }
+  if (report.doctorNotes.length > 0) {
+    lines.push("", "*Doctor's instructions, recorded by the caregiver*");
+    for (const n of report.doctorNotes) lines.push(`• ${fmtShort(n.at)}: “${n.text}”`);
   }
   const reasons = report.missedDoses.filter((m) => m.reason);
   if (reasons.length > 0) {

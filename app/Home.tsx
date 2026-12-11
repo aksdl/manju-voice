@@ -15,6 +15,8 @@ import { enHints, patientTermEn, ui } from "@/lib/strings/en";
 import {
   addCheckIn,
   addQuestion,
+  addDoctorNote,
+  loadDoctorNotes,
   loadCheckIns,
   loadWarnings,
   closeFinanceOffer,
@@ -30,6 +32,7 @@ import {
   markPatientDied,
   markThermometerTipDone,
   takeDailyQuestionDue,
+  type DoctorNote,
   type Profile,
 } from "@/lib/storage";
 import {
@@ -90,7 +93,7 @@ import Warning from "./Warning";
 // After this many failed check-ins in a row (silence, noise, unclear), show the tap buttons.
 const FAILURES_BEFORE_TAP_BUTTONS = 2;
 
-type Phase = "home" | "thinking" | "ask" | "readback" | "question" | "warning";
+type Phase = "home" | "thinking" | "ask" | "readback" | "question" | "doctorNote" | "warning";
 // What the open mic is for.
 type ListenFor =
   | "checkin" // her check-in, from Home
@@ -100,7 +103,9 @@ type ListenFor =
   | "number" // the thermometer number
   | "since" // how long the diarrhoea has lasted
   | "questionAnswer" // हाँ / नहीं to "मैं डॉक्टर के लिए यह सवाल लिखूँगी: … सही है?"
-  | "questionRetell"; // she says her question again
+  | "questionRetell" // she says her question again
+  | "doctorNote" // the doctor's spoken instruction, as she records it at the hospital
+  | "doctorNoteAnswer"; // हाँ / नहीं to "डॉक्टर ने यह कहा — …। सही है?"
 type Asking = { q: Question; line: Line };
 type Tone = "ok" | "info" | "warn";
 type ShownWarning = { id: string; reasons: WarningReason[]; transcript: string; level: Level; escalated: boolean };
@@ -191,6 +196,7 @@ export default function Home({
   const refreshWeek = () => {
     const all = loadCheckIns();
     setWeek(lastDays(all, loadWarnings()));
+    setDoctorNotes(loadDoctorNotes());
     const today = dayKey(new Date());
     const seen = new Set<string>();
     setTodayChips(
@@ -207,6 +213,14 @@ export default function Home({
   const setQuestion = (q: string | null) => {
     questionRef.current = q;
     setQuestionState(q);
+  };
+
+  const [doctorNotes, setDoctorNotes] = useState<DoctorNote[]>([]); // saved doctor instructions, for the Home card
+  const [docNote, setDocNoteState] = useState<string | null>(null); // the one being recorded, waiting for हाँ / नहीं
+  const docNoteRef = useRef<string | null>(null);
+  const setDocNote = (t: string | null) => {
+    docNoteRef.current = t;
+    setDocNoteState(t);
   };
 
   const listener = useRef<Listener | null>(null);
@@ -379,12 +393,15 @@ export default function Home({
     const id = listenId.current;
     // Free speech (her check-in, a correction, "since when") goes to Sarvam when its key is set,
     // so she can speak any Indian language. Short answers (हाँ / नहीं, a number) stay with Chrome.
-    const freeSpeech = purpose === "checkin" || purpose === "correction" || purpose === "since" || purpose === "questionRetell";
+    const freeSpeech =
+      purpose === "checkin" || purpose === "correction" || purpose === "since" || purpose === "questionRetell" || purpose === "doctorNote";
     // In another language, her short answers (हाँ / नहीं, a number, "since when") also go to Sarvam,
     // which gives them back in English — our yes/no, number and "since" readers know English words.
     const otherLanguage = getReplyLang() !== HINDI;
     const sttMode =
-      purpose === "checkin" || purpose === "correction" || purpose === "questionRetell" || !otherLanguage ? "transcribe" : "translate";
+      purpose === "checkin" || purpose === "correction" || purpose === "questionRetell" || purpose === "doctorNote" || !otherLanguage
+        ? "transcribe"
+        : "translate";
     let showedThinking = false;
     const l = startListening(
       {
@@ -424,9 +441,9 @@ export default function Home({
         silenceMs:
           purpose === "checkin" || purpose === "correction"
             ? SILENCE_CHECKIN_MS
-            : purpose === "readbackAnswer" || purpose === "tempAnswer" || purpose === "questionAnswer"
+            : purpose === "readbackAnswer" || purpose === "tempAnswer" || purpose === "questionAnswer" || purpose === "doctorNoteAnswer"
               ? SILENCE_SHORT_MS
-              : SILENCE_STOP_MS, // a number, "since when", her question: she may pause to think
+              : SILENCE_STOP_MS, // a number, "since when", her question, the doctor's words: she may pause
       },
     );
     if (!l) {
@@ -448,6 +465,7 @@ export default function Home({
     setDraft(null);
     setAsking(null);
     setQuestion(null);
+    setDocNote(null);
     setAskedWhatIsWrong(false);
     setTyping(false);
     setMessage(null);
@@ -538,6 +556,21 @@ export default function Home({
         const answer = text ? parseYesNo(text) : null;
         if (answer === "yes") saveQuestion();
         else if (answer === "no") retellQuestion();
+        return; // nothing clear: the हाँ / नहीं buttons are still there
+      }
+      case "doctorNote": {
+        if (text) {
+          setDocNote(text);
+          confirmDoctorNote();
+        } else {
+          say({ hi: hi.notHeard, en: enHints.notHeard }, undefined, "warn"); // nothing heard; the button stays
+        }
+        return;
+      }
+      case "doctorNoteAnswer": {
+        const answer = text ? parseYesNo(text) : null;
+        if (answer === "yes") saveDoctorNote();
+        else if (answer === "no") retellDoctorNote();
         return; // nothing clear: the हाँ / नहीं buttons are still there
       }
     }
@@ -762,6 +795,61 @@ export default function Home({
     setQuestion(null);
     setPhase("home");
     say({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
+  };
+
+  // ---------- Record the doctor's own spoken instructions, at the hospital ----------
+  // She taps the button while the doctor is speaking; MANJU writes it down, reads it back to
+  // confirm (nothing saved until she says हाँ), replays it at home, and prints it on the report.
+  // MANJU never interprets it or decides anything from it.
+  const startDoctorNote = () => {
+    cancelListening();
+    setMessage(null);
+    setDemoLoaded(false);
+    setDayView(null);
+    setDocNote(null);
+    say({ hi: hi.doctorNotePrompt, en: enHints.doctorNotePrompt }, () => listen("doctorNote"));
+  };
+
+  const docNoteReadbackLine = (t: string) => ({
+    hi: fill(hi.doctorNoteReadback, { text: t }),
+    en: fill(enHints.doctorNoteReadback, { text: t }),
+  });
+
+  const confirmDoctorNote = () => {
+    const t = docNoteRef.current;
+    if (!t) return;
+    setPhase("doctorNote");
+    speak(docNoteReadbackLine(t), () => listen("doctorNoteAnswer"));
+  };
+
+  /** नहीं: record the doctor's words again. */
+  const retellDoctorNote = () => {
+    cancelListening();
+    speak({ hi: hi.doctorNotePrompt, en: enHints.doctorNotePrompt }, () => listen("doctorNote"));
+  };
+
+  const saveDoctorNote = () => {
+    const t = docNoteRef.current;
+    if (!t) return; // double tap
+    cancelListening();
+    addDoctorNote(t);
+    setDocNote(null);
+    setDoctorNotes(loadDoctorNotes());
+    setPhase("home");
+    say({ hi: hi.missedDoseAck, en: enHints.missedDoseAck }, undefined, "ok"); // "ठीक है, मैंने लिख लिया।"
+  };
+
+  const dropDoctorNote = () => {
+    cancelListening();
+    setDocNote(null);
+    setPhase("home");
+    say({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
+  };
+
+  /** Replay a saved doctor instruction in her language. */
+  const playDoctorNote = (t: string) => {
+    cancelListening();
+    speak({ hi: t, en: t });
   };
 
   // The warning, then "दोबारा सुनने के लिए ये बटन दबाएं" while the 🔊 button pulses.
@@ -1181,6 +1269,41 @@ export default function Home({
               <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />
               <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} highlight={guide === "money"} />
             </div>
+
+            {/* At the hospital: record what the doctor says, to hear again at home and show on the report. */}
+            <button
+              type="button"
+              onClick={startDoctorNote}
+              className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-base font-bold text-ink ring-1 ring-black/10"
+            >
+              <span aria-hidden="true">🩺</span>
+              <HindiLine hi={hiUi.doctorNoteButton} en={ui.doctorNoteButton} hints={hints} />
+            </button>
+
+            {doctorNotes.length > 0 ? (
+              <section className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                <h2 className="text-lg font-bold">
+                  <InlineLine hi={hiUi.doctorNotesHeading} en={ui.doctorNotesHeading} />
+                </h2>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {doctorNotes.map((n) => (
+                    <li key={n.id} className="flex items-start gap-2 rounded-2xl bg-blue-50 p-3">
+                      <button
+                        type="button"
+                        onClick={() => playDoctorNote(n.text)}
+                        aria-label="सुनिए"
+                        className="press shrink-0 text-2xl leading-none"
+                      >
+                        🔊
+                      </button>
+                      <span lang="hi" className="text-lg text-blue-950">
+                        {n.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
         </>
 
         {demoLoaded ? (
@@ -1248,6 +1371,31 @@ export default function Home({
           <button
             type="button"
             onClick={dropQuestion}
+            className="press mx-auto min-h-12 rounded-full bg-white px-6 text-lg font-semibold text-gray-700 shadow-sm ring-1 ring-black/10"
+          >
+            <HindiLine hi={hi.dontSave} en={enHints.dontSave} hints={hints} />
+          </button>
+          {listeningLine}
+          {liveTranscript}
+        </>
+      ) : null}
+
+      {phase === "doctorNote" && docNote ? (
+        <>
+          <Readback
+            line={docNoteReadbackLine(docNote)}
+            label={splitTemplate(hi.doctorNoteReadback, enHints.doctorNoteReadback, "{text}").start}
+            ask={splitTemplate(hi.doctorNoteReadback, enHints.doctorNoteReadback, "{text}").end}
+            chips={[{ icon: "🩺", hi: docNote, en: docNote }]}
+            transcript={null}
+            askedWhatIsWrong={false}
+            hints={hints}
+            onYes={saveDoctorNote}
+            onNo={retellDoctorNote}
+          />
+          <button
+            type="button"
+            onClick={dropDoctorNote}
             className="press mx-auto min-h-12 rounded-full bg-white px-6 text-lg font-semibold text-gray-700 shadow-sm ring-1 ring-black/10"
           >
             <HindiLine hi={hi.dontSave} en={enHints.dontSave} hints={hints} />

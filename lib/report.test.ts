@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDemoData, DEMO_DAYS } from "./demo.ts";
-import { buildReport } from "./report.ts";
-import { dayKey } from "./storage.ts";
+import { buildReport, reportText } from "./report.ts";
+import { dayKey, type DoctorNote } from "./storage.ts";
 
 const NOW = new Date(2026, 10, 28, 21, 0); // 28 Nov 2026, 9 pm local time
 const demo = buildDemoData("अम्मा", NOW);
@@ -102,6 +102,27 @@ test("report: empty when there are no check-ins", () => {
   assert.equal(r.rows.length, 0);
   assert.deepEqual(r.summary, []);
   assert.equal(r.isDemo, false);
+});
+
+test("doctor's recorded instructions: kept in order, in her words, on the report and in the text", () => {
+  const notes: DoctorNote[] = [
+    { id: "n2", at: "2026-11-27T10:00:00.000Z", text: "अगली जाँच सोमवार को" },
+    { id: "n1", at: "2026-11-20T10:00:00.000Z", text: "सूजन या तेज़ बुखार हो तो तुरंत आइए" },
+  ];
+  const r = buildReport(demo.checkIns, demo.warnings, [], notes);
+  // Sorted oldest first, exact words preserved (MANJU never rewrites the doctor).
+  assert.deepEqual(
+    r.doctorNotes.map((n) => n.text),
+    ["सूजन या तेज़ बुखार हो तो तुरंत आइए", "अगली जाँच सोमवार को"],
+  );
+  const text = reportText(r, null, "Mother");
+  assert.ok(text.includes("Doctor's instructions, recorded by the caregiver"));
+  assert.ok(text.includes("सूजन या तेज़ बुखार हो तो तुरंत आइए"));
+});
+
+test("a demo doctor note marks the whole report as demo", () => {
+  const r = buildReport([], [], [], [{ id: "n", at: "2026-11-20T10:00:00.000Z", text: "x", demo: true }]);
+  assert.equal(r.isDemo, true);
 });
 
 test("spoken report for her (briefing): counts in Hindi, her questions, then 'show the doctor'", async () => {

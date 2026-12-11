@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
-import { clearQuestions, loadCheckIns, loadProfile, loadQuestions, loadWarnings, type Profile } from "@/lib/storage";
+import { clearQuestions, loadCheckIns, loadDoctorNotes, loadProfile, loadQuestions, loadWarnings, type Profile } from "@/lib/storage";
 import { buildReport, reportText, type Report } from "@/lib/report";
 import { doctorLink, type SharePayload } from "@/lib/share";
 import { hiUi } from "@/lib/strings/hi";
@@ -23,7 +23,10 @@ export default function ReportPage() {
   const [doctorShare, setDoctorShare] = useState<{ link: string; qr: string } | null>(null);
 
   const load = () =>
-    setData({ profile: loadProfile(), report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions()) });
+    setData({
+      profile: loadProfile(),
+      report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions(), loadDoctorNotes()),
+    });
 
   // localStorage only exists in the browser, so read it after the first render.
   useEffect(() => {

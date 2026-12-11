@@ -28,6 +28,7 @@ const KEYS = {
   calls: "manju.calls",
   patientDied: "manju.patientDied",
   questions: "manju.questions",
+  doctorNotes: "manju.doctorNotes",
   finance: "manju.finance",
   financeOfferClosed: "manju.financeOfferClosed",
   carerCheckAt: "manju.carerCheckAt",
@@ -183,11 +184,13 @@ export function replaceRecords(records: {
   warnings: WarningLog[];
   calls: CallLog[];
   questions?: DoctorQuestion[];
+  doctorNotes?: DoctorNote[];
 }): void {
   write(KEYS.checkIns, records.checkIns);
   write(KEYS.warnings, records.warnings);
   write(KEYS.calls, records.calls);
   write(KEYS.questions, records.questions ?? []);
+  write(KEYS.doctorNotes, records.doctorNotes ?? []);
 }
 
 // ---------- Her questions for the doctor ----------
@@ -215,6 +218,33 @@ export function addQuestion(text: string): DoctorQuestion {
 /** After the doctor visit: the questions were asked. */
 export function clearQuestions(): void {
   write(KEYS.questions, []);
+}
+
+// ---------- The doctor's own spoken instructions, recorded at the hospital ----------
+// The caregiver records what the doctor says ("if there is swelling or fever, come at once").
+// MANJU only stores and replays it in her language and prints it on the report. It never
+// interprets it, decides anything from it, or names a medicine. Saved only after she confirms.
+
+export type DoctorNote = {
+  id: string;
+  at: string; // when it was recorded
+  text: string; // the doctor's words, as recognised
+  demo?: boolean;
+};
+
+export function loadDoctorNotes(): DoctorNote[] {
+  const list = read<unknown>(KEYS.doctorNotes, []);
+  return Array.isArray(list) ? (list as DoctorNote[]) : [];
+}
+
+export function addDoctorNote(text: string): DoctorNote {
+  const note: DoctorNote = { id: newId(), at: new Date().toISOString(), text };
+  write(KEYS.doctorNotes, [...loadDoctorNotes(), note]);
+  return note;
+}
+
+export function clearDoctorNotes(): void {
+  write(KEYS.doctorNotes, []);
 }
 
 // ---------- Death rule (section 9): stop all prompts and daily questions ----------

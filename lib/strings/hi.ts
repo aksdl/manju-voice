@@ -45,6 +45,10 @@ export const hi = {
   questionReadback: "मैं डॉक्टर के लिए यह सवाल लिखूँगी: {q} सही है?",
   sayQuestionAgain: "ठीक है, सवाल दोबारा बोलिए।",
   dontSave: "रहने दीजिए",
+  // Record the doctor's own spoken instructions, replay them at home, print them on the report.
+  // Approved by the user (11 Dec 2026). MANJU only stores and repeats the doctor's words.
+  doctorNotePrompt: "डॉक्टर जो कह रहे हैं, अभी बोलिए।",
+  doctorNoteReadback: "डॉक्टर ने यह कहा — {text}। सही है?",
   // Amber (UKONS "review within 24 hours"). DRAFT by Claude Code, for the team's review (29 Nov 2026).
   amberWarning: "यह आज ही अस्पताल को बताना ज़रूरी है। आज ही फ़ोन कीजिए।",
   // Spoken after a warning while the 🔊 button pulses (she may not read). The team's wording (30 Nov 2026).
@@ -116,6 +120,8 @@ export const hiUi = {
   save: "सेव कीजिए",
   required: "यह भरना ज़रूरी है।",
   reportButton: "डॉक्टर के लिए रिपोर्ट",
+  doctorNoteButton: "डॉक्टर की बात रिकॉर्ड कीजिए",
+  doctorNotesHeading: "डॉक्टर की बातें",
   loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
   whyWarning: "यह चेतावनी क्यों?", // red screen; DRAFT, for the team's review (29 Nov 2026)
