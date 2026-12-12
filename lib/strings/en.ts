@@ -44,6 +44,7 @@ export const enHints = {
   guideReport: "Before you go to the doctor, press this button.",
   guideMoney: "For government help with treatment costs, press this button.",
   guideAgain: "To hear all this again, press this button at the top.",
+  guideStop: "To stop me in the middle, press this button.",
   severe: "severe",
   carerAsk: "{name} ji, take care of yourself too. How are you feeling?",
   carerOk: "I'm okay",

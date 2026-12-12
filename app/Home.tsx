@@ -199,7 +199,7 @@ export default function Home({
   const [warning, setWarning] = useState<ShownWarning | null>(null);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
-  const [guide, setGuide] = useState<"mic" | "call" | "report" | "money" | "again" | null>(null); // part being named
+  const [guide, setGuide] = useState<"mic" | "call" | "report" | "money" | "again" | "stop" | null>(null); // part being named
   const speaking = useSpeaking(); // MANJU is talking: the 🔊 button becomes ⏹ रोकिए
   const [typing, setTyping] = useState(false); // "लिखकर बताइए": type the check-in instead
   const [typed, setTyped] = useState("");
@@ -315,6 +315,7 @@ export default function Home({
       [{ hi: hi.guideReport, en: enHints.guideReport }],
       [{ hi: hi.guideMoney, en: enHints.guideMoney }],
       [{ hi: hi.guideAgain, en: enHints.guideAgain }],
+      [{ hi: hi.guideStop, en: enHints.guideStop }],
       ...readbackWarmUp().map((l) => [l]),
       [{ hi: hi.missedDoseAck, en: enHints.missedDoseAck }],
       [{ hi: hi.notHeard, en: enHints.notHeard }],
@@ -387,6 +388,8 @@ export default function Home({
       { part: "report", line: { hi: hi.guideReport, en: enHints.guideReport } },
       { part: "money", line: { hi: hi.guideMoney, en: enHints.guideMoney } },
       { part: "again", line: { hi: hi.guideAgain, en: enHints.guideAgain } },
+      // Said while the same top button shows ⏹ रोकिए (MANJU is talking), pulsing.
+      { part: "stop", line: { hi: hi.guideStop, en: enHints.guideStop } },
     ];
     const go = (i: number) => {
       if (i >= steps.length) return setGuide(null);
@@ -1045,7 +1048,8 @@ export default function Home({
         right={
           <>
             {/* 🔊 ? — hear the spoken guide again. While MANJU is talking: ⏹ रोकिए stops it. */}
-            {speaking ? (
+            {/* While the guide names the 🔊 button ("दोबारा सुनने के लिए…"), that button stays as it is. */}
+            {speaking && guide !== "again" ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1053,7 +1057,9 @@ export default function Home({
                   setGuide(null);
                 }}
                 aria-label="Stop / रोकिए"
-                className="press flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl font-semibold text-red-800 shadow-sm ring-2 ring-red-300"
+                className={`press flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl font-semibold text-red-800 shadow-sm ring-2 ring-red-300 ${
+                  guide === "stop" ? "guide-pulse ring-4 ring-blue-500" : ""
+                }`}
               >
                 <span aria-hidden="true">⏹</span> <span lang="hi" className="text-lg">रोकिए</span>
               </button>

@@ -61,6 +61,7 @@ export const hi = {
   guideReport: "डॉक्टर के पास जाने से पहले यह बटन दबाइए।",
   guideMoney: "इलाज के ख़र्च में सरकारी मदद के लिए यह बटन दबाइए।",
   guideAgain: "यह सब दोबारा सुनने के लिए ऊपर का यह बटन दबाइए।",
+  guideStop: "मेरी बात बीच में रोकनी हो, तो यह बटन दबाइए।", // draft by Claude Code, approved by the team (12 Dec 2026)
   severe: "बहुत ज़्यादा", // "दर्द (बहुत ज़्यादा)"; DRAFT
   // Weekly "how are you?" for the caregiver — gender-neutral. DRAFT for the team's review (29 Nov 2026).
   carerAsk: "{name} जी, अपना भी ध्यान रखिए। आपका मन कैसा है?",
