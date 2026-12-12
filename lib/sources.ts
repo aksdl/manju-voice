@@ -35,7 +35,7 @@ export const SOURCES = {
   },
   ctcae: {
     name: "NCI — Common Terminology Criteria for Adverse Events (CTCAE)",
-    url: "https://ctep.cancer.gov/protocoldevelopment/electronic_applications/ctc.htm",
+    url: "https://dctd.cancer.gov/research/ctep-trials/for-sites/adverse-events",
   },
   proCtcae: {
     name: "NCI — Patient-Reported Outcomes version of CTCAE (PRO-CTCAE)",
