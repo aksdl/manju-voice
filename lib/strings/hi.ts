@@ -94,6 +94,8 @@ export const readbackLabels = {
   chest_pain: "सीने में दर्द",
   no_fluids: "पानी भी न पी पाना",
   no_urine: "पेशाब न आना",
+  // Draft by Claude Code, approved by the team (12 Dec 2026):
+  chills: "कंपकंपी / ठंड लगना",
 } as const;
 
 // Tap-button fallback (section 7). Used from session 6.

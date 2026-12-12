@@ -16,6 +16,7 @@ export type SymptomName =
   | "chest_pain"
   | "no_fluids" // can't drink / can't keep water down
   | "no_urine" // little or no urine
+  | "chills" // shivering / chills / feeling very cold — an infection sign during chemo, even without fever
   | "other";
 
 export type Symptom = {

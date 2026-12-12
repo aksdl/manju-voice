@@ -142,6 +142,16 @@ const SYMPTOM_KEYWORDS: [SymptomName, Phrase[]][] = [
   ["mouth_sores", phrases(["छाले", "छाला", "chhale", "mouth sore", "mouth ulcer", "ulcer"])],
   ["diarrhoea", phrases(["दस्त", "loose motion", "dast", "diarr", "loose stool", "watery stool"])],
   ["fever", phrases(["बुखार", "bukhar", "fever"])],
+  // Shivering / chills: an infection sign during chemo even without fever (CDC, NCI). Not "ठंड" alone
+  // (can be the weather), and not "सर्दी लगना" (usually means a common cold).
+  [
+    "chills",
+    phrases([
+      "कंपकंप", "कपकप", "कांप", "ठिठुर",
+      "ठंड लग", "ठंड लगी", "ठंड लगना", "ठंड लगती", "ठंड लगे", "ठंडी लग", "ठंडी लगी",
+      "kapkapi", "kaanp", "thand lag", "thand lagi", "chills", "shiver", "shaking", "rigor",
+    ]),
+  ],
   [
     "breathlessness",
     phrases([

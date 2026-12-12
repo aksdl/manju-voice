@@ -84,6 +84,23 @@ test("UKONS-based red flags: chest pain, can't drink, no urine", () => {
   assert.deepEqual(kinds("She has chest pain"), ["symptom"]);
 });
 
+test("shivering / chills → red flag, even without fever (CDC, NCI, UKONS)", () => {
+  const names = (t: string) => parseKeywords(t).symptoms.map((s) => s.name);
+  assert.deepEqual(names("अम्मा कांप रही हैं"), ["chills"]);
+  assert.deepEqual(names("अम्मा काँप रही हैं"), ["chills"]); // chandrabindu, as Chrome may write it
+  assert.deepEqual(names("रात को बहुत कंपकंपी हुई"), ["chills"]);
+  assert.deepEqual(names("उन्हें ठंड लग रही है"), ["chills"]);
+  assert.deepEqual(names("बहुत ठंड लगी"), ["chills"]);
+  assert.deepEqual(names("She has chills and is shivering"), ["chills"]);
+  assert.deepEqual(kinds("अम्मा कांप रही हैं"), ["symptom"]);
+  assert.deepEqual(assess(parseKeywords("अम्मा कांप रही हैं")).level, "red");
+  // With fever too: both reasons.
+  assert.deepEqual(kinds("101 बुखार है और कंपकंपी हो रही है"), ["fever", "symptom"]);
+  // Not chills: weather, or a common cold.
+  assert.deepEqual(names("आज बहुत ठंड है"), []);
+  assert.deepEqual(names("सर्दी लग गई है"), []);
+});
+
 test("UKONS-based red flags: vomiting 6+ times, diarrhoea 7+ times a day", () => {
   assert.deepEqual(kinds("आज छह बार उल्टी हुई"), ["count"]);
   assert.deepEqual(kinds("आज 5 बार उल्टी हुई"), []);

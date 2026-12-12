@@ -24,6 +24,7 @@ export const REPORT_LABELS: Record<ReportSymptom, string> = {
   chest_pain: "Chest pain",
   no_fluids: "Not able to drink",
   no_urine: "Little or no urine",
+  chills: "Shivering / chills",
 };
 const ORDER = Object.keys(REPORT_LABELS) as ReportSymptom[];
 
@@ -38,6 +39,7 @@ export const REPORT_TERMS: Partial<Record<ReportSymptom, string>> = {
   breathlessness: "dyspnea",
   confusion: "confusion / somnolence",
   no_urine: "oliguria",
+  chills: "chills",
 };
 
 export type DayRow = {

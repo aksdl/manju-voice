@@ -104,6 +104,7 @@ export const ICONS: Partial<Record<SymptomName, string>> & { missedDose: string;
   chest_pain: "🫀",
   no_fluids: "💧",
   no_urine: "🚻",
+  chills: "🥶",
   missedDose: "💊",
   noProblem: "🌤️",
 };

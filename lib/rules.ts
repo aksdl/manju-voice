@@ -20,7 +20,13 @@ export const DIARRHOEA_RED_FLAG_HOURS = 24;
 //   chest pain → "Advise URGENT ED for medical assessment";
 //   vomiting 6–10 episodes in 24 hours = grade 3;  diarrhoea 7–9 episodes a day over normal = grade 3;
 //   not able to eat/drink with reduced urine output, and "little or no urine output" = grade 3–4.
-export const RED_FLAGS: SymptomName[] = ["breathlessness", "bleeding", "confusion", "chest_pain", "no_fluids", "no_urine"];
+//
+// Added 12 Dec 2026 with the team's explicit OK, after clinician feedback ("serious infections can present
+// without fever"): shivering / chills. CDC lists "Chills and sweats" among infection signs and says "Call
+// your doctor right away"; NCI lists "chills" and says infections during treatment "require urgent medical
+// attention"; UKONS v3 asks "Any shivering, chills or shaking episodes?" and warns that patients on
+// painkillers or steroids "may not present with an abnormal temperature but may still have an infection".
+export const RED_FLAGS: SymptomName[] = ["breathlessness", "bleeding", "confusion", "chest_pain", "no_fluids", "no_urine", "chills"];
 export const VOMITING_RED_FLAG_COUNT = 6; // times in a day
 export const DIARRHOEA_RED_FLAG_COUNT = 7; // times in a day
 

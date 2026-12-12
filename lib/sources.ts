@@ -20,6 +20,16 @@ export const SOURCES = {
     url: "https://www.cdc.gov/cancer/features/preventing-infections.html",
     quote: "If you get a fever during your chemotherapy treatment, it's a medical emergency.",
   },
+  cdcInfectionSigns: {
+    name: "CDC — Know the signs and symptoms of infection",
+    url: "https://www.cdc.gov/cancer-preventing-infections/patients/symptoms.html",
+    quote: "Call your doctor right away if you notice any of the following signs and symptoms of an infection: … Chills and sweats.",
+  },
+  nciInfection: {
+    name: "National Cancer Institute — Infection and neutropenia during cancer treatment",
+    url: "https://www.cancer.gov/about-cancer/treatment/side-effects/infection",
+    quote: "Infections during cancer treatment can be life threatening and require urgent medical attention.",
+  },
   ukons: {
     name: "UK Oncology Nursing Society — 24-hour triage assessment tool, version 3 (Dec 2024)",
     url: "https://ukons.org/news/24-hour-triage-toolkit-version-3-its-here",
@@ -75,6 +85,13 @@ const SYMPTOM_RULES: Partial<Record<SymptomName, RuleInfo>> = {
     rule: "Little or no urine",
     why: "UKONS: little or no urine output is the highest grade for urinary problems.",
     sources: [SOURCES.ukons],
+  },
+  chills: {
+    rule: "Shivering or chills, even without fever",
+    why:
+      "A serious infection during chemotherapy can show up without a fever, for example when painkillers or steroids " +
+      "hide it (UKONS). CDC lists chills among the signs of infection to call the doctor about right away.",
+    sources: [SOURCES.cdcInfectionSigns, SOURCES.nciInfection, SOURCES.ukons],
   },
 };
 
@@ -140,7 +157,7 @@ export function ruleInfo(r: WarningReason): RuleInfo {
 /** All rules, for the /sources page. */
 export const ALL_RULES: RuleInfo[] = [
   FEVER,
-  ...(["breathlessness", "chest_pain", "bleeding", "confusion", "no_fluids", "no_urine"] as SymptomName[]).map((n) => SYMPTOM_RULES[n]!),
+  ...(["chills", "breathlessness", "chest_pain", "bleeding", "confusion", "no_fluids", "no_urine"] as SymptomName[]).map((n) => SYMPTOM_RULES[n]!),
   VOMITING_COUNT,
   DIARRHOEA_COUNT,
   DIARRHOEA_LONG,

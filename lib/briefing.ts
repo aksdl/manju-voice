@@ -26,6 +26,7 @@ const LABEL_KEY: Record<ReportSymptom, keyof typeof readbackLabels> = {
   chest_pain: "chest_pain",
   no_fluids: "no_fluids",
   no_urine: "no_urine",
+  chills: "chills",
 };
 
 const days = (n: number) => ({ hi: `${n} दिन`, en: `${n} day${n === 1 ? "" : "s"}` });
