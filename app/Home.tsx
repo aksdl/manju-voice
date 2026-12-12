@@ -17,6 +17,9 @@ import {
   addQuestion,
   addDoctorNote,
   loadDoctorNotes,
+  loadNextVisit,
+  saveNextVisit,
+  clearNextVisit,
   loadCheckIns,
   loadWarnings,
   closeFinanceOffer,
@@ -32,7 +35,9 @@ import {
   markPatientDied,
   markThermometerTipDone,
   takeDailyQuestionDue,
+  todayKey,
   type DoctorNote,
+  type NextVisit,
   type Profile,
 } from "@/lib/storage";
 import {
@@ -135,6 +140,27 @@ function todayLabel(lang: string): string {
   }
 }
 
+/** "2026-12-15" → a local Date (midnight), avoiding the UTC shift of new Date("YYYY-MM-DD"). */
+function parseLocalDate(s: string): Date {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+/** Whole days from today to a YYYY-MM-DD date (0 = today, negative = past). */
+function daysUntil(s: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((parseLocalDate(s).getTime() - today.getTime()) / 86_400_000);
+}
+
+/** "{patient} को {date} को अस्पताल जाना है।" — the date in her own language's format. */
+function visitReminderLine(v: NextVisit, patientTerm: string, lang: string): Line {
+  return {
+    hi: fill(hi.nextVisitReminder, { patient: patientTerm, date: dayLabel(parseLocalDate(v.date), lang) }),
+    en: fill(enHints.nextVisitReminder, { patient: patientTermEn(patientTerm), date: dayLabel(parseLocalDate(v.date), "en-IN") }),
+  };
+}
+
 const listenForQuestion = (q: Question): ListenFor =>
   q === "tempConfirm" ? "tempAnswer" : q === "diarrhoeaSince" ? "since" : "number";
 
@@ -197,6 +223,7 @@ export default function Home({
     const all = loadCheckIns();
     setWeek(lastDays(all, loadWarnings()));
     setDoctorNotes(loadDoctorNotes());
+    setNextVisit(loadNextVisit());
     const today = dayKey(new Date());
     const seen = new Set<string>();
     setTodayChips(
@@ -215,6 +242,8 @@ export default function Home({
     setQuestionState(q);
   };
 
+  const [nextVisit, setNextVisit] = useState<NextVisit | null>(null); // the next hospital date she must not miss
+  const [settingDate, setSettingDate] = useState(false); // the date picker is open
   const [doctorNotes, setDoctorNotes] = useState<DoctorNote[]>([]); // saved doctor instructions, for the Home card
   const [docNote, setDocNoteState] = useState<string | null>(null); // the one being recorded, waiting for हाँ / नहीं
   const docNoteRef = useRef<string | null>(null);
@@ -312,6 +341,11 @@ export default function Home({
       lines.push({ hi: hi.thermometerTip, en: enHints.thermometerTip });
     }
     if (takeDailyQuestionDue()) lines.push({ hi: dailyQuestion, en: fill(enHints.dailyQuestion, varsEn) });
+    // A hospital date coming up within a week: remind her out loud (she may not read the card).
+    const visit = loadNextVisit();
+    if (visit && daysUntil(visit.date) >= 0 && daysUntil(visit.date) <= 7) {
+      lines.push(visitReminderLine(visit, profile.patientTerm, getReplyLang()));
+    }
     // First time on Home: the spoken guide (each part pulses while named), instead of the extras.
     if (!isGuideDone()) {
       markGuideDone();
@@ -852,6 +886,31 @@ export default function Home({
     speak({ hi: t, en: t });
   };
 
+  // ---------- The next hospital date she must not miss (follow-up, stent/IUD removal, next chemo) ----------
+  const onPickVisitDate = (date: string) => {
+    if (!date) return;
+    cancelListening();
+    saveNextVisit(date);
+    const v = loadNextVisit();
+    setNextVisit(v);
+    setSettingDate(false);
+    if (v) say(visitReminderLine(v, profile.patientTerm, replyLang), undefined, "ok"); // confirm by voice
+  };
+
+  const removeVisit = () => {
+    cancelListening();
+    stopSpeaking();
+    clearNextVisit();
+    setNextVisit(null);
+    setSettingDate(false);
+  };
+
+  const playVisit = () => {
+    if (!nextVisit) return;
+    cancelListening();
+    speak(visitReminderLine(nextVisit, profile.patientTerm, replyLang));
+  };
+
   // The warning, then "दोबारा सुनने के लिए ये बटन दबाएं" while the 🔊 button pulses.
   const [replayHint, setReplayHint] = useState(false);
   const speakWarning = (level: Level, reasons: WarningReason[]) => {
@@ -1269,6 +1328,51 @@ export default function Home({
               <Tile href="/report" onClick={() => stopSpeaking()} icon="📋" line={{ hi: hiUi.reportButton, en: ui.reportButton }} hints={hints} highlight={guide === "report"} />
               <Tile href="/help" onClick={() => stopSpeaking()} icon="₹" tone="green" line={financeUi.homeButton} hints={hints} highlight={guide === "money"} />
             </div>
+
+            {/* The next hospital date she must not miss: a spoken reminder (🔊) she can replay, or set a new one. */}
+            {nextVisit && daysUntil(nextVisit.date) >= 0 ? (
+              <section className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-blue-600/20">
+                <div className="flex items-start gap-2">
+                  <button type="button" onClick={playVisit} aria-label="सुनिए" className="press shrink-0 text-2xl leading-none">
+                    🗓️
+                  </button>
+                  {(() => {
+                    const l = visitReminderLine(nextVisit, profile.patientTerm, replyLang);
+                    return <HindiLine className="flex-1 text-lg font-semibold text-ink" hi={l.hi} en={l.en} hints={hints} />;
+                  })()}
+                  <button
+                    type="button"
+                    onClick={removeVisit}
+                    aria-label={ui.closeDay}
+                    className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-base"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </section>
+            ) : settingDate ? (
+              <input
+                type="date"
+                min={todayKey()}
+                autoFocus
+                onChange={(e) => onPickVisitDate(e.target.value)}
+                aria-label={ui.nextVisitButton}
+                className="w-full rounded-2xl border-2 border-black/10 bg-white px-4 py-3 text-lg text-ink shadow-sm focus:border-blue-400 focus:outline-none"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  cancelListening();
+                  stopSpeaking();
+                  setSettingDate(true);
+                }}
+                className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-base font-bold text-ink ring-1 ring-black/10"
+              >
+                <span aria-hidden="true">🗓️</span>
+                <HindiLine hi={hiUi.nextVisitButton} en={ui.nextVisitButton} hints={hints} />
+              </button>
+            )}
 
             {/* At the hospital: record what the doctor says, to hear again at home and show on the report. */}
             <button

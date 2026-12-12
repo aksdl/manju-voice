@@ -29,6 +29,7 @@ const KEYS = {
   patientDied: "manju.patientDied",
   questions: "manju.questions",
   doctorNotes: "manju.doctorNotes",
+  nextVisit: "manju.nextVisit",
   finance: "manju.finance",
   financeOfferClosed: "manju.financeOfferClosed",
   carerCheckAt: "manju.carerCheckAt",
@@ -245,6 +246,27 @@ export function addDoctorNote(text: string): DoctorNote {
 
 export function clearDoctorNotes(): void {
   write(KEYS.doctorNotes, []);
+}
+
+// ---------- Next hospital visit (a date she must not miss: follow-up, stent/IUD removal, next chemo) ----------
+// Generic across conditions. MANJU just remembers the date and reminds her in her language; it decides nothing.
+
+export type NextVisit = {
+  date: string; // YYYY-MM-DD (local) of the visit
+  setAt: string; // ISO time it was saved
+};
+
+export function loadNextVisit(): NextVisit | null {
+  const v = read<NextVisit | null>(KEYS.nextVisit, null);
+  return v && typeof v === "object" && typeof v.date === "string" ? v : null;
+}
+
+export function saveNextVisit(date: string): void {
+  write(KEYS.nextVisit, { date, setAt: new Date().toISOString() });
+}
+
+export function clearNextVisit(): void {
+  write(KEYS.nextVisit, null);
 }
 
 // ---------- Death rule (section 9): stop all prompts and daily questions ----------

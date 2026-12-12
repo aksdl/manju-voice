@@ -49,6 +49,8 @@ export const hi = {
   // Approved by the user (11 Dec 2026). MANJU only stores and repeats the doctor's words.
   doctorNotePrompt: "डॉक्टर जो कह रहे हैं, अभी बोलिए।",
   doctorNoteReadback: "डॉक्टर ने यह कहा — {text}। सही है?",
+  // The next hospital date she must not miss. Spoken reminder; DRAFT by Claude Code (12 Dec 2026).
+  nextVisitReminder: "{patient} को {date} को अस्पताल जाना है।",
   // Amber (UKONS "review within 24 hours"). DRAFT by Claude Code, for the team's review (29 Nov 2026).
   amberWarning: "यह आज ही अस्पताल को बताना ज़रूरी है। आज ही फ़ोन कीजिए।",
   // Spoken after a warning while the 🔊 button pulses (she may not read). The team's wording (30 Nov 2026).
@@ -122,6 +124,7 @@ export const hiUi = {
   reportButton: "डॉक्टर के लिए रिपोर्ट",
   doctorNoteButton: "डॉक्टर की बात रिकॉर्ड कीजिए",
   doctorNotesHeading: "डॉक्टर की बातें",
+  nextVisitButton: "अगली अस्पताल की तारीख़", // set the next visit date; DRAFT (12 Dec 2026)
   loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
   whyWarning: "यह चेतावनी क्यों?", // red screen; DRAFT, for the team's review (29 Nov 2026)
