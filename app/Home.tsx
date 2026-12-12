@@ -268,6 +268,7 @@ export default function Home({
   const listenId = useRef(0); // a listener whose id is old was cancelled: ignore what it heard
   const draftRef = useRef<Draft | null>(null); // same as `draft`, readable from callbacks
   const greeted = useRef(false);
+  const greeting = useRef<{ lines: Line[]; guide: boolean } | null>(null);
   const micBlockedRef = useRef(false); // same as `micBlocked`, readable from callbacks
   const failures = useRef(0); // failed check-ins in a row
 
@@ -343,10 +344,23 @@ export default function Home({
   };
 
   // Greeting: thermometer tip (once ever, after setup), daily question (first open each day), then "tap and speak".
+  // What to say is decided once (it marks the tip / daily question / guide as done). Saying it may
+  // happen again: React's dev mode opens, closes and re-opens every screen once, and closing Home
+  // stops all speech — without this the greeting (and the demo's spoken guide) was cut off at once.
   useEffect(() => {
     setCanListen(sttSupported());
+    if (!greeting.current) greeting.current = decideGreeting();
     if (greeted.current) return;
     greeted.current = true;
+    const g = greeting.current;
+    speak(g.lines, g.guide ? () => runGuide() : undefined);
+    return () => {
+      greeted.current = false; // closed before it was said: say it when the screen opens again
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dailyQuestion]);
+
+  const decideGreeting = (): { lines: Line[]; guide: boolean } => {
     const lines: Line[] = [];
     if (!isThermometerTipDone()) {
       markThermometerTipDone();
@@ -362,9 +376,8 @@ export default function Home({
     // First time on Home: the spoken guide (each part pulses while named), instead of the extras.
     if (!isGuideDone()) {
       markGuideDone();
-      speak(lines, () => runGuide());
       refreshWeek();
-      return;
+      return { lines, guide: true };
     }
     // One gentle extra at most: the money-help offer first; otherwise the weekly "how are you?".
     const offer = isFinanceOfferDue();
@@ -375,10 +388,9 @@ export default function Home({
     } else {
       lines.push({ hi: hi.pressAndSpeak, en: enHints.pressAndSpeak });
     }
-    speak(lines);
     refreshWeek();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dailyQuestion]);
+    return { lines, guide: false };
+  };
 
   /** The spoken guide: mic → call bar → report → ₹ → "hear again" button, each pulsing while named. */
   const runGuide = () => {
