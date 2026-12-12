@@ -10,6 +10,8 @@ import type { RuleInfo } from "@/lib/sources";
 import { enHints, ui } from "@/lib/strings/en";
 import type { Line } from "@/lib/checkin";
 import HindiLine from "./HindiLine";
+import { stopSpeaking } from "@/lib/speech";
+import { useSpeaking } from "./useSpeaking";
 
 export default function Warning({
   level = "red",
@@ -41,13 +43,25 @@ export default function Warning({
   hintActive?: boolean; // "दोबारा सुनने के लिए ये बटन दबाएं" is being spoken: the button pulses
 }) {
   const amber = level === "amber";
+  const speaking = useSpeaking();
   // Same layout, two colours: red = urgent, amber (yellow) = call today. High contrast in both.
   const t = amber
     ? { main: "bg-amber-300 text-gray-950", hint: "text-gray-800", strong: "text-amber-900", ring: "ring-amber-500", soft: "text-gray-800", border: "border-gray-900" }
     : { main: "bg-red-800 text-white", hint: "text-red-100", strong: "text-red-800", ring: "ring-red-300", soft: "text-red-100", border: "border-red-200" };
   return (
     <main className={`min-h-screen ${t.main}`} role="alert">
-      <div className="mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
+      <div className="relative mx-auto flex min-h-screen max-w-xl flex-col gap-6 p-6">
+        {/* While MANJU is talking: a small ⏹ रोकिए to stop it (the Call button never moves). */}
+        {speaking ? (
+          <button
+            type="button"
+            onClick={stopSpeaking}
+            aria-label="Stop / रोकिए"
+            className="press absolute right-4 top-4 flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl font-semibold text-gray-900 shadow-md"
+          >
+            <span aria-hidden="true">⏹</span> <span lang="hi" className="text-lg">रोकिए</span>
+          </button>
+        ) : null}
         {/* Red: the warning triangle. Yellow: "call, today" (📞 🕐) — the difference is visible without reading. */}
         {amber ? (
           <p className="text-center text-6xl" aria-hidden="true">

@@ -100,6 +100,7 @@ import { AppHeader, CallBar, MicButton, SpeechBubble, Thinking, Tile, Toast, Wee
 import { lastDays, type WeekDay } from "@/lib/week";
 import LanguagePicker from "./LanguagePicker";
 import Warning from "./Warning";
+import { useSpeaking } from "./useSpeaking";
 
 // After this many failed check-ins in a row (silence, noise, unclear), show the tap buttons.
 const FAILURES_BEFORE_TAP_BUTTONS = 2;
@@ -199,6 +200,7 @@ export default function Home({
   const [demoLoaded, setDemoLoaded] = useState(false);
   const [pickingLang, setPickingLang] = useState(false);
   const [guide, setGuide] = useState<"mic" | "call" | "report" | "money" | "again" | null>(null); // part being named
+  const speaking = useSpeaking(); // MANJU is talking: the 🔊 button becomes ⏹ रोकिए
   const [typing, setTyping] = useState(false); // "लिखकर बताइए": type the check-in instead
   const [typed, setTyped] = useState("");
   const [financeOffer, setFinanceOffer] = useState(false); // "help with costs" offer, from day 3
@@ -1042,7 +1044,20 @@ export default function Home({
       <AppHeader
         right={
           <>
-            {/* 🔊 ? — hear the spoken guide again. */}
+            {/* 🔊 ? — hear the spoken guide again. While MANJU is talking: ⏹ रोकिए stops it. */}
+            {speaking ? (
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeaking();
+                  setGuide(null);
+                }}
+                aria-label="Stop / रोकिए"
+                className="press flex min-h-12 items-center gap-2 rounded-full bg-white px-4 text-xl font-semibold text-red-800 shadow-sm ring-2 ring-red-300"
+              >
+                <span aria-hidden="true">⏹</span> <span lang="hi" className="text-lg">रोकिए</span>
+              </button>
+            ) : (
             <button
               type="button"
               onClick={() => {
@@ -1056,6 +1071,7 @@ export default function Home({
             >
               <span aria-hidden="true">🔊</span> ?
             </button>
+            )}
             {/* Language: the whole app follows it. Also changes by itself when Sarvam hears another language. */}
             <button
               type="button"

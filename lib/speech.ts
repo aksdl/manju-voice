@@ -52,6 +52,16 @@ let gestureListenerAttached = false;
 // Goes up on every speak() / stopSpeaking(). An onDone only fires if nothing newer has started,
 // so a cancelled line never triggers what was meant to follow it.
 let generation = 0;
+// The speak() that is still going (from its start, incl. fetching Sarvam's audio, until its last line ends).
+let speakingGen = -1;
+
+/** Is MANJU talking right now? (For the ⏹ stop button.) */
+export function isSpeaking(): boolean {
+  if (typeof window === "undefined") return false;
+  if (speakingGen !== -1 && speakingGen === generation) return true;
+  if (currentAudio && !currentAudio.paused && !currentAudio.ended) return true;
+  return ttsSupported() && window.speechSynthesis.speaking;
+}
 
 export function ttsSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
@@ -191,10 +201,12 @@ async function speakNow(items: SayLine[], gen: number, onDone?: () => void): Pro
   stopAudio();
   if (ttsSupported()) window.speechSynthesis.cancel();
   liveUtterances = [];
+  speakingGen = gen;
   let finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
+    if (speakingGen === gen) speakingGen = -1;
     if (gen === generation) onDone?.();
   };
 
@@ -326,9 +338,11 @@ export function speakEach(
   const gen = ++generation;
   stopAudio();
   if (ttsSupported()) window.speechSynthesis.cancel();
+  speakingGen = gen;
   const next = async (i: number): Promise<void> => {
     if (gen !== generation) return;
     if (i >= items.length) {
+      if (speakingGen === gen) speakingGen = -1;
       onDone?.();
       return;
     }
@@ -367,6 +381,7 @@ export function repeatLast(onDone?: () => void): boolean {
 
 export function stopSpeaking(): void {
   generation++;
+  speakingGen = -1;
   pending = null;
   stopAudio();
   if (ttsSupported()) window.speechSynthesis.cancel();
