@@ -320,6 +320,21 @@ export function clearPatientDied(): void {
   }
 }
 
+/**
+ * Demo only ("↩ Start over"): forget the demo family and everything saved, so the app opens on the
+ * language menu again. Keeps only how the laptop shows it (phone frame) and the translation cache.
+ */
+export function clearAllForStartOver(): void {
+  try {
+    const keep = new Set(["manju.view", "manju.translations"]);
+    const ls = window.localStorage;
+    const all = Array.from({ length: ls.length }, (_, i) => ls.key(i)).filter((k): k is string => !!k);
+    for (const k of all) if (k.startsWith("manju.") && !keep.has(k)) ls.removeItem(k);
+  } catch {
+    // storage unavailable: nothing saved to clear
+  }
+}
+
 // ---------- Help with costs (her answers stay on this phone only) ----------
 
 export type FinanceRecord = { at: string; answers: Record<string, "yes" | "no" | "unknown"> };

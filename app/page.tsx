@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  clearAllForStartOver,
   clearPatientDied,
   isPatientDied,
   loadProfile,
@@ -14,6 +15,7 @@ import {
   type Profile,
 } from "@/lib/storage";
 import { loadDemoData } from "@/lib/demo";
+import { HINDI, setReplyLang } from "@/lib/lang";
 import Setup from "./Setup";
 import Home from "./Home";
 import Sorry from "./Sorry";
@@ -82,6 +84,13 @@ export default function Page() {
       profile={profile}
       hints={hints}
       onHintsChange={changeHints}
+      onStartOver={() => {
+        // Demo only: back to the very first screen (the language menu), as on a new phone.
+        clearAllForStartOver();
+        setReplyLang(HINDI);
+        setProfile(null);
+        setScreen("setup");
+      }}
       onPatientDied={() => {
         setAnnounceSorry(true);
         setScreen("sorry");

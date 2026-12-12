@@ -175,11 +175,13 @@ export default function Home({
   profile,
   hints,
   onHintsChange,
+  onStartOver,
   onPatientDied,
 }: {
   profile: Profile;
   hints: boolean;
   onHintsChange: (on: boolean) => void;
+  onStartOver: () => void; // demo only: back to the language menu
   onPatientDied: () => void;
 }) {
   const router = useRouter();
@@ -1688,6 +1690,20 @@ export default function Home({
               className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
             >
               <span aria-hidden="true">🔄</span> <InlineLine hi={hiUi.loadDemoButton} en={ui.loadDemoButton} />
+            </button>
+          ) : null}
+          {/* Demo only, for judges: back to the very first screen (the language menu), as on a new phone. */}
+          {phase === "home" && profile.isDemo ? (
+            <button
+              type="button"
+              onClick={() => {
+                cancelListening();
+                stopSpeaking();
+                onStartOver();
+              }}
+              className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
+            >
+              <span aria-hidden="true">↩</span> <span lang="en">{ui.startOver}</span>
             </button>
           ) : null}
         </div>
