@@ -76,6 +76,7 @@ export const enReadbackLabels = {
   no_fluids: "Can't drink / keep water down",
   no_urine: "Little or no urine",
   chills: "Shivering / chills",
+  lowTemp: "Temperature very low ({n} °F)",
 } as const;
 
 // English for the screen labels: shown as hints under the Hindi in `hiUi` (hi.ts),

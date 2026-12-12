@@ -13,6 +13,11 @@ import { sinceHours } from "./parser/keywords.ts";
 export const FEVER_F = 100.4;
 export const DIARRHOEA_RED_FLAG_HOURS = 24;
 
+// Added 12 Dec 2026 with the team's explicit OK, after clinician feedback ("serious infections can present
+// without fever"). UKONS triage tool v3, "Fever on SACT": a temperature below 36.0°C (96.8°F) needs urgent
+// assessment, like a fever — a very sick patient may not be able to make a fever.
+export const LOW_TEMP_F = 96.8;
+
 // Added 29 Nov 2026 with the team's explicit OK, checked against the UK Oncology Nursing Society (UKONS)
 // "Oncology/Haemato-oncology Triage Line — Triage Assessment Tool, Version 3" (Dec 2024), used by UK
 // chemotherapy helplines (https://ukons.org/news/24-hour-triage-toolkit-version-3-its-here). The tool itself
@@ -41,6 +46,7 @@ export function isValidTemperature(t: number): boolean {
 /** Why the red screen is shown. Stored in the warning log, so the report can list it later. */
 export type WarningReason =
   | { kind: "fever"; temperatureF: number }
+  | { kind: "lowTemp"; temperatureF: number } // below LOW_TEMP_F
   | { kind: "symptom"; name: SymptomName }
   | { kind: "diarrhoea"; since: string }
   | { kind: "count"; name: "vomiting" | "diarrhoea"; count: number } // many times in a day
@@ -100,6 +106,8 @@ export function checkWarnings(entry: ParsedEntry): WarningReason[] {
   const reasons: WarningReason[] = [];
   if (entry.temperatureF !== null && entry.temperatureF >= FEVER_F) {
     reasons.push({ kind: "fever", temperatureF: entry.temperatureF });
+  } else if (entry.temperatureF !== null && entry.temperatureF < LOW_TEMP_F) {
+    reasons.push({ kind: "lowTemp", temperatureF: entry.temperatureF });
   }
   for (const s of entry.symptoms) {
     if (RED_FLAGS.includes(s.name)) reasons.push({ kind: "symptom", name: s.name });

@@ -4,7 +4,9 @@
 // romanized ones are a backup. Text and keywords are normalized the same way before matching.
 //
 // Safety choices:
-// - No "negation" handling: "खून नहीं रुक रहा" (bleeding won't stop) contains नहीं but is a red flag.
+// - Only tight "it is NOT there" patterns are understood (see isNegated): "उल्टी नहीं हुई",
+//   "बुखार भी नहीं है", "no vomiting", "she did not vomit". Anything looser is kept as a symptom:
+//   "खून नहीं रुक रहा" (bleeding won't stop) and "can't stop vomiting" are still red flags.
 //   The parser would rather over-detect; the readback lets her say नहीं and correct it.
 // - "नहीं रही" only means death when it comes right after a person word (अम्मा नहीं रहीं),
 //   so "भूख नहीं रही" (no appetite left) never triggers the death rule.
@@ -156,6 +158,8 @@ const SYMPTOM_KEYWORDS: [SymptomName, Phrase[]][] = [
     "breathlessness",
     phrases([
       "सांस फूल", "सांस की तकलीफ", "सांस लेने में तकलीफ", "सांस नहीं", "saans", "breathless",
+      "सांस लेने में दिक्कत", "सांस लेने में परेशानी", "सांस लेने में मुश्किल", "सांस की दिक्कत", "सांस की परेशानी",
+      "सांस में दिक्कत", "सांस में तकलीफ", "सांस रुक",
       "short of breath", "shortness of breath", "can't breathe", "cannot breathe", "trouble breathing",
       "difficulty breathing", "difficulty in breathing", "hard to breathe", "breathing problem",
     ]),
@@ -301,10 +305,43 @@ const SEVERE_WORDS = new Set(
   ["बहुत", "तेज", "तेज़", "ज्यादा", "ज़्यादा", "भयानक", "असहनीय", "बेहद", "very", "severe", "terrible", "unbearable", "bad"].map(normalize),
 );
 
-function findSymptoms(tokens: Token[]): Symptom[] {
+// "It is NOT there". Hindi: the symptom, then नहीं, then हुई / है / था … or the end of the sentence.
+// English: no / not / didn't … right before it (only "any", "had", … may sit in between).
+const NEG_HI = new Set(["नहीं", "nahi"].map(normalizeWord));
+const NEG_SKIP_HI = new Set(["भी", "तो", "कोई", "बिल्कुल", "bhi", "koi"].map(normalizeWord));
+const NEG_VERBS_HI = new Set(
+  [
+    "है", "हैं", "हुई", "हुईं", "हुआ", "हुए", "था", "थी", "थे", "आई", "आया", "आए", "लगी", "लगा",
+    "hai", "hui", "hua", "hue", "tha", "thi", "aayi", "aaya", "ayi", "aya",
+  ].map(normalizeWord),
+);
+const NEG_EN = new Set(
+  [
+    "no", "not", "never", "without", "didn't", "didnt", "hasn't", "hasnt", "haven't", "havent", "hadn't", "hadnt",
+    "doesn't", "doesnt", "isn't", "isnt", "wasn't", "wasnt",
+  ].map(normalizeWord),
+);
+const NEG_SKIP_EN = new Set(["any", "had", "have", "has", "a", "been", "got", "felt", "feel", "feeling", "the"].map(normalizeWord));
+
+function isNegated(tokens: Token[], span: Match): boolean {
+  let k = span.end;
+  if (tokens[k - 1]?.endsSentence) return false;
+  while (k < tokens.length && NEG_SKIP_HI.has(tokens[k].norm) && !tokens[k - 1].endsSentence) k++;
+  if (k < tokens.length && NEG_HI.has(tokens[k].norm) && !tokens[k - 1].endsSentence) {
+    const next = tokens[k + 1];
+    if (tokens[k].endsSentence || !next || NEG_VERBS_HI.has(next.norm)) return true;
+  }
+  let j = span.start - 1;
+  while (j >= 0 && NEG_SKIP_EN.has(tokens[j].norm) && !tokens[j].endsSentence) j--;
+  return j >= 0 && NEG_EN.has(tokens[j].norm) && !tokens[j].endsSentence;
+}
+
+function findSymptoms(tokens: Token[], seen?: { negated: boolean }): Symptom[] {
   const byName = new Map<SymptomName, FoundSymptom>();
   for (const [name, list] of SYMPTOM_KEYWORDS) {
-    const matches = findAll(tokens, list, true);
+    const all = findAll(tokens, list, true);
+    const matches = all.filter((m) => !isNegated(tokens, m));
+    if (seen && matches.length < all.length) seen.negated = true;
     if (matches.length > 0) byName.set(name, { name, first: matches[0].start, spans: matches, count: null });
   }
 
@@ -487,7 +524,8 @@ export type ParseOptions = {
 export function parseKeywords(text: string, options: ParseOptions = {}): ParsedEntry {
   const tokens = tokenize(text);
 
-  const symptoms = findSymptoms(tokens);
+  const seen = { negated: false };
+  const symptoms = findSymptoms(tokens, seen);
   const temperatureF = findTemperature(tokens);
   const medicines = findMissedDoses(tokens);
   const patientDied = findDeath(tokens, options.patientTerm ? normalizeWord(options.patientTerm) : "");
@@ -505,7 +543,8 @@ export function parseKeywords(text: string, options: ParseOptions = {}): ParsedE
   const generallyUnwell = vague && findAll(tokens, UNWELL, false).length > 0;
   const person = options.patientTerm ? normalizeWord(options.patientTerm) : "";
   const aboutHealth = tokens.some((t) => HEALTH_CONTEXT.has(t.norm) || PERSON_WORDS.has(t.norm) || t.norm === person);
-  const noProblem = vague && !generallyUnwell && aboutHealth && findAll(tokens, WELL, false).length > 0;
+  // "उल्टी नहीं हुई" alone: she named a problem only to say it is not there → "कोई तकलीफ़ नहीं बताई".
+  const noProblem = vague && !generallyUnwell && ((aboutHealth && findAll(tokens, WELL, false).length > 0) || seen.negated);
 
   return {
     symptoms,

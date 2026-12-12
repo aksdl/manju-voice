@@ -3,7 +3,7 @@
 // Imports use the ".ts" extension so the Node test runner can load this file directly.
 
 import type { SymptomName } from "./parser/types";
-import type { WarningReason } from "./rules";
+import { LOW_TEMP_F, type WarningReason } from "./rules.ts";
 import { dayKey, type CheckIn, type DoctorNote, type DoctorQuestion, type Profile, type WarningLog } from "./storage.ts";
 
 export type ReportSymptom = Exclude<SymptomName, "other">;
@@ -47,6 +47,7 @@ export type DayRow = {
   checkedIn: boolean;
   symptoms: Partial<Record<ReportSymptom, { count: number | null }>>; // count = highest said that day
   maxTempF: number | null;
+  lowTempF?: number | null; // lowest reading below LOW_TEMP_F that day (not a fever)
   missedDoses: number;
   noProblem: boolean; // she said it was a good day ("कोई तकलीफ़ नहीं बताई")
 };
@@ -78,6 +79,8 @@ export function warningReasonText(r: WarningReason): string {
   switch (r.kind) {
     case "fever":
       return `Fever ${r.temperatureF}°F`;
+    case "lowTemp":
+      return `Low temperature ${r.temperatureF}°F`;
     case "symptom":
       return REPORT_LABELS[r.name as ReportSymptom] ?? r.name;
     case "diarrhoea":
@@ -108,7 +111,10 @@ export function buildReport(
       const prev = row.symptoms[s.name];
       row.symptoms[s.name] = { count: maxOrNull(prev?.count ?? null, s.count) };
     }
-    if (c.entry.temperatureF !== null) {
+    const t = c.entry.temperatureF;
+    if (t !== null && t < LOW_TEMP_F) {
+      row.lowTempF = row.lowTempF == null ? t : Math.min(row.lowTempF, t); // too low: not a fever day
+    } else if (c.entry.temperatureF !== null) {
       row.maxTempF = maxOrNull(row.maxTempF, c.entry.temperatureF);
       row.symptoms.fever ??= { count: null }; // a temperature reading counts as a fever day
     }
@@ -147,10 +153,15 @@ export function buildReport(
     }
     summary.push(line);
   }
+  const lowDays = rows.filter((r) => r.lowTempF != null);
+  if (lowDays.length > 0) {
+    const lowest = Math.min(...lowDays.map((r) => r.lowTempF!));
+    summary.push(`Low temperature (below ${LOW_TEMP_F}°F): ${ofDays(lowDays.length)}, lowest ${lowest}°F`);
+  }
 
   // Days she called good and reported nothing else that day. Counts only, no judgement words.
   const goodDays = rows.filter(
-    (r) => r.noProblem && Object.keys(r.symptoms).length === 0 && r.missedDoses === 0 && r.maxTempF === null,
+    (r) => r.noProblem && Object.keys(r.symptoms).length === 0 && r.missedDoses === 0 && r.maxTempF === null && r.lowTempF == null,
   ).length;
   if (goodDays > 0) summary.push(`No problems reported: ${ofDays(goodDays)}`);
 

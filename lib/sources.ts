@@ -100,6 +100,13 @@ const FEVER: RuleInfo = {
   why: "During chemotherapy the body fights infection less well; CDC calls a fever during chemotherapy a medical emergency.",
   sources: [SOURCES.cdcFever, SOURCES.cdcEmergency],
 };
+const LOW_TEMP: RuleInfo = {
+  rule: "Temperature below 96.8°F (36.0°C)",
+  why:
+    "UKONS treats a temperature below 36.0°C during chemotherapy as urgent, like a fever: a very sick patient may not " +
+    "be able to make a fever. (Home thermometers can read a little low, so MANJU always confirms the number first.)",
+  sources: [SOURCES.ukons],
+};
 const VOMITING_COUNT: RuleInfo = {
   rule: "Vomiting 6 or more times in a day",
   why: "UKONS grades 6–10 episodes in 24 hours as grade 3 (needs assessment).",
@@ -142,6 +149,8 @@ export function ruleInfo(r: WarningReason): RuleInfo {
   switch (r.kind) {
     case "fever":
       return FEVER;
+    case "lowTemp":
+      return LOW_TEMP;
     case "diarrhoea":
       return DIARRHOEA_LONG;
     case "severe":
@@ -157,6 +166,7 @@ export function ruleInfo(r: WarningReason): RuleInfo {
 /** All rules, for the /sources page. */
 export const ALL_RULES: RuleInfo[] = [
   FEVER,
+  LOW_TEMP,
   ...(["chills", "breathlessness", "chest_pain", "bleeding", "confusion", "no_fluids", "no_urine"] as SymptomName[]).map((n) => SYMPTOM_RULES[n]!),
   VOMITING_COUNT,
   DIARRHOEA_COUNT,

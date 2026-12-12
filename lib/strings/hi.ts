@@ -96,6 +96,7 @@ export const readbackLabels = {
   no_urine: "पेशाब न आना",
   // Draft by Claude Code, approved by the team (12 Dec 2026):
   chills: "कंपकंपी / ठंड लगना",
+  lowTemp: "तापमान बहुत कम ({n} डिग्री)", // draft by Claude Code, approved by the team (12 Dec 2026)
 } as const;
 
 // Tap-button fallback (section 7). Used from session 6.

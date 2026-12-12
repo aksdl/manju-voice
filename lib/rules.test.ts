@@ -101,6 +101,15 @@ test("shivering / chills → red flag, even without fever (CDC, NCI, UKONS)", ()
   assert.deepEqual(names("सर्दी लग गई है"), []);
 });
 
+test("low temperature below 96.8 °F → red (UKONS: below 36.0 °C is urgent)", () => {
+  assert.deepEqual(checkWarnings(parseKeywords("थर्मामीटर में 95.5 आया")), [{ kind: "lowTemp", temperatureF: 95.5 }]);
+  assert.deepEqual(kinds("बुखार 96.7"), ["lowTemp"]);
+  assert.deepEqual(kinds("96.8 है"), []); // exactly 96.8 is not below
+  assert.deepEqual(kinds("98.6 है"), []); // normal
+  assert.deepEqual(kinds("101 बुखार"), ["fever"]); // never both
+  assert.equal(assess(parseKeywords("95.5 आया")).level, "red");
+});
+
 test("UKONS-based red flags: vomiting 6+ times, diarrhoea 7+ times a day", () => {
   assert.deepEqual(kinds("आज छह बार उल्टी हुई"), ["count"]);
   assert.deepEqual(kinds("आज 5 बार उल्टी हुई"), []);

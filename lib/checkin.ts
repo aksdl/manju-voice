@@ -6,7 +6,7 @@ import { enHints, enReadbackLabels, patientTermEn } from "./strings/en";
 import { MAX_PARSE_CHARS, normalize, parseKeywords } from "./parser/keywords";
 import type { ParsedEntry, SymptomName } from "./parser/types";
 import type { Question } from "./followup";
-import type { WarningReason } from "./rules";
+import { LOW_TEMP_F, type WarningReason } from "./rules";
 import type { Profile } from "./storage";
 
 function looksLikeEntry(x: unknown): x is ParsedEntry {
@@ -113,6 +113,8 @@ function itemsWithIcons(entry: ParsedEntry, L: Labels): { icon: string; text: st
   const out: { icon: string; text: string }[] = [];
   const temp = entry.temperatureF;
   const push = (name: SymptomName, text: string) => out.push({ icon: ICONS[name] ?? "•", text });
+  // A low reading is not a fever: "तापमान बहुत कम (95.5 डिग्री)".
+  const tempLabel = (n: number) => fill(n < LOW_TEMP_F ? L.lowTemp : L.feverTemp, { n });
   for (const s of entry.symptoms) {
     switch (s.name) {
       case "vomiting":
@@ -122,7 +124,7 @@ function itemsWithIcons(entry: ParsedEntry, L: Labels): { icon: string; text: st
         push("eating", normalize(s.words).split(" ").includes("कम") ? L.eatingLess : L.eatingNone);
         break;
       case "fever":
-        push("fever", temp !== null ? fill(L.feverTemp, { n: temp }) : L.fever);
+        push("fever", temp !== null ? tempLabel(temp) : L.fever);
         break;
       case "other":
         break;
@@ -131,7 +133,7 @@ function itemsWithIcons(entry: ParsedEntry, L: Labels): { icon: string; text: st
     }
   }
   // A temperature said without the word "बुखार".
-  if (temp !== null && !entry.symptoms.some((s) => s.name === "fever")) push("fever", fill(L.feverTemp, { n: temp }));
+  if (temp !== null && !entry.symptoms.some((s) => s.name === "fever")) push("fever", tempLabel(temp));
   for (const m of entry.medicines) {
     if (m.taken) continue;
     out.push({ icon: ICONS.missedDose, text: m.reason ? fill(L.missedDose, { reason: m.reason }) : withoutBracket(L.missedDose) });
@@ -212,8 +214,15 @@ function vars(profile: Profile) {
 export function questionLine(q: Question, entry: ParsedEntry, profile: Profile): Line {
   const v = vars(profile);
   switch (q) {
-    case "tempConfirm":
-      return { hi: fill(hi.tempConfirm, { n: entry.temperatureF ?? "" }), en: fill(enHints.tempConfirm, { n: entry.temperatureF ?? "" }) };
+    case "tempConfirm": {
+      const n = entry.temperatureF;
+      // A low reading is not "{n} डिग्री बुखार": confirm it as "तापमान बहुत कम ({n} डिग्री), सही है?"
+      // (the approved label + the readback's "सही है?").
+      if (n !== null && n < LOW_TEMP_F) {
+        return { hi: `${fill(readbackLabels.lowTemp, { n })}, सही है?`, en: `${fill(enReadbackLabels.lowTemp, { n })}, is that right?` };
+      }
+      return { hi: fill(hi.tempConfirm, { n: n ?? "" }), en: fill(enHints.tempConfirm, { n: n ?? "" }) };
+    }
     case "tempInvalid":
       return { hi: hi.tempInvalid, en: enHints.tempInvalid };
     case "feverNoNumber":
@@ -249,6 +258,8 @@ export function warningItems(reasons: WarningReason[]): Line[] {
     switch (r.kind) {
       case "fever":
         return { hi: fill(readbackLabels.feverTemp, { n: r.temperatureF }), en: fill(enReadbackLabels.feverTemp, { n: r.temperatureF }) };
+      case "lowTemp":
+        return { hi: fill(readbackLabels.lowTemp, { n: r.temperatureF }), en: fill(enReadbackLabels.lowTemp, { n: r.temperatureF }) };
       case "diarrhoea":
         return { hi: `${readbackLabels.diarrhoea} (${r.since})`, en: `${enReadbackLabels.diarrhoea} (${r.since})` };
       case "severe": {

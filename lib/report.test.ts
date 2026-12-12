@@ -20,6 +20,16 @@ test("demo: 21 days ending today, every day has an entry, all marked demo", () =
   assert.equal(report.isDemo, true);
 });
 
+test("a low reading (95.5) is shown as low temperature, never as a fever day", () => {
+  const base = demo.checkIns[demo.checkIns.length - 1];
+  const low = { ...base, entry: { ...base.entry, symptoms: [], temperatureF: 95.5, medicines: [], noProblem: false } };
+  const r = buildReport([low], [{ ...demo.warnings[0], level: "red" as const, reasons: [{ kind: "lowTemp" as const, temperatureF: 95.5 }] }]);
+  assert.ok(r.summary.includes("Low temperature (below 96.8°F): 1 of 1 day, lowest 95.5°F"));
+  assert.ok(!r.summary.some((l) => l.startsWith("Fever")));
+  assert.equal(r.rows[0].maxTempF, null);
+  assert.ok(reportText(r, null, "Mother").includes("Low temperature 95.5°F"));
+});
+
 test("demo: days 2–5 vomiting 3 times and poor eating", () => {
   for (const row of report.rows.slice(1, 5)) {
     assert.deepEqual(row.symptoms.vomiting, { count: 3 });

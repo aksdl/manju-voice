@@ -59,7 +59,7 @@ export function briefingLines(report: Report): Line[] {
   if (missed > 0) lines.push({ hi: `गोली नहीं ली: ${times(missed).hi}।`, en: `Missed doses: ${times(missed).en}.` });
 
   const goodDays = report.rows.filter(
-    (r) => r.noProblem && Object.keys(r.symptoms).length === 0 && r.missedDoses === 0 && r.maxTempF === null,
+    (r) => r.noProblem && Object.keys(r.symptoms).length === 0 && r.missedDoses === 0 && r.maxTempF === null && r.lowTempF == null,
   ).length;
   if (goodDays > 0) lines.push({ hi: `कोई तकलीफ़ नहीं बताई: ${days(goodDays).hi}।`, en: `No problem reported: ${days(goodDays).en}.` });
 
