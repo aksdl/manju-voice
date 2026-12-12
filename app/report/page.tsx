@@ -21,6 +21,7 @@ import {
 } from "@/lib/storage";
 import { buildReport, reportText, type Report } from "@/lib/report";
 import { doctorLink, type SharePayload } from "@/lib/share";
+import { FEATURES } from "@/lib/features";
 import { hiUi } from "@/lib/strings/hi";
 import { patientTermEn, ui } from "@/lib/strings/en";
 import { stopSpeaking } from "@/lib/speech";
@@ -35,7 +36,9 @@ export default function ReportPage() {
   const load = () =>
     setData({
       profile: loadProfile(),
-      report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions(), loadDoctorNotes()),
+      // Doctor's instructions are hidden for now (lib/features.ts): kept out of the report, its printout,
+      // the WhatsApp text and the doctor QR link.
+      report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions(), FEATURES.doctorNotes ? loadDoctorNotes() : []),
       prescriptions: loadPrescriptions(), // on this page and its printout only — too big for the QR link
     });
 

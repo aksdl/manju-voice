@@ -45,6 +45,7 @@ import {
   type Profile,
 } from "@/lib/storage";
 import { compressImage } from "@/lib/image";
+import { FEATURES } from "@/lib/features";
 import {
   SILENCE_CHECKIN_MS,
   SILENCE_SHORT_MS,
@@ -1408,7 +1409,10 @@ export default function Home({
               </button>
             )}
 
-            {/* At the hospital: record what the doctor says, to hear again at home and show on the report. */}
+            {/* At the hospital: record what the doctor says, to hear again at home and show on the report.
+                Hidden for now (lib/features.ts). */}
+            {FEATURES.doctorNotes ? (
+            <>
             <button
               type="button"
               onClick={startDoctorNote}
@@ -1441,6 +1445,8 @@ export default function Home({
                   ))}
                 </ul>
               </section>
+            ) : null}
+            </>
             ) : null}
 
             {/* A photo of the prescription or pharmacy bill: the paper that never gets lost. Kept, never read. */}
