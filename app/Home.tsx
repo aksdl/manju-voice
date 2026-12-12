@@ -1703,7 +1703,8 @@ export default function Home({
               }}
               className="press inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-black/10"
             >
-              <span aria-hidden="true">↩</span> <span lang="en">{ui.startOver}</span>
+              <span aria-hidden="true">↩</span> <InlineLine hi={hiUi.startOver} en={ui.startOver} />
+              {replyLang !== ENGLISH ? <span lang="en"> · {ui.startOver}</span> : null}
             </button>
           ) : null}
         </div>

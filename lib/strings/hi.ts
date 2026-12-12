@@ -133,6 +133,7 @@ export const hiUi = {
   prescriptionHeading: "दवा की पर्ची", // DRAFT (12 Dec 2026)
   photoNotSaved: "फ़ोटो सेव नहीं हुई। फ़ोन में जगह कम है।", // storage full; DRAFT (12 Dec 2026)
   loadDemoButton: "डेमो डेटा लोड कीजिए",
+  startOver: "फिर से शुरू कीजिए", // demo only; draft by Claude Code, approved by the team (12 Dec 2026)
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
   whyWarning: "यह चेतावनी क्यों?", // red screen; DRAFT, for the team's review (29 Nov 2026)
   sourcesLink: "जानकारी के स्रोत", // DRAFT, for the team's review (29 Nov 2026)

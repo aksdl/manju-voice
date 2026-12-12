@@ -105,7 +105,7 @@ export const ui = {
   prescriptionHeading: "Prescription",
   photoNotSaved: "The photo was not saved. The phone is low on space.",
   loadDemoButton: "Load demo data",
-  startOver: "Start over (choose language)", // demo only, for judges; English only on purpose
+  startOver: "Start over", // demo only: back to the language menu
   demoLoaded: "Demo data loaded: 21 days. Tap “Report for doctor” to see it.",
   printButton: "Print / Save as PDF",
   shareWhatsApp: "Share on WhatsApp",
