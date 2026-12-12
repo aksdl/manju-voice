@@ -30,6 +30,7 @@ const KEYS = {
   questions: "manju.questions",
   doctorNotes: "manju.doctorNotes",
   nextVisit: "manju.nextVisit",
+  prescriptions: "manju.prescriptions",
   finance: "manju.finance",
   financeOfferClosed: "manju.financeOfferClosed",
   carerCheckAt: "manju.carerCheckAt",
@@ -267,6 +268,38 @@ export function saveNextVisit(date: string): void {
 
 export function clearNextVisit(): void {
   write(KEYS.nextVisit, null);
+}
+
+// ---------- Prescription / pharmacy-bill photos: "the paper that never gets lost" ----------
+// MANJU only keeps the picture on this phone. It never reads it (no OCR): a misread medicine
+// name would be a safety risk. Photos stay off the QR/doctor link (too big for a QR).
+
+export type Prescription = {
+  id: string;
+  at: string; // when the photo was added
+  image: string; // compressed JPEG data URL
+};
+
+const MAX_PRESCRIPTIONS = 6; // localStorage is small; keep the newest few
+
+export function loadPrescriptions(): Prescription[] {
+  const list = read<unknown>(KEYS.prescriptions, []);
+  return Array.isArray(list) ? (list as Prescription[]).filter((p) => p && typeof p.image === "string") : [];
+}
+
+/** Save a photo. False if the phone's storage is full (nothing is lost; she is told). */
+export function addPrescription(image: string): boolean {
+  const p: Prescription = { id: newId(), at: new Date().toISOString(), image };
+  const next = [...loadPrescriptions(), p].slice(-MAX_PRESCRIPTIONS);
+  write(KEYS.prescriptions, next);
+  return loadPrescriptions().some((x) => x.id === p.id);
+}
+
+export function removePrescription(id: string): void {
+  write(
+    KEYS.prescriptions,
+    loadPrescriptions().filter((p) => p.id !== id),
+  );
 }
 
 // ---------- Death rule (section 9): stop all prompts and daily questions ----------

@@ -125,6 +125,9 @@ export const hiUi = {
   doctorNoteButton: "डॉक्टर की बात रिकॉर्ड कीजिए",
   doctorNotesHeading: "डॉक्टर की बातें",
   nextVisitButton: "अगली अस्पताल की तारीख़", // set the next visit date; DRAFT (12 Dec 2026)
+  prescriptionButton: "दवा की पर्ची की फ़ोटो", // photo of the prescription / bill; DRAFT (12 Dec 2026)
+  prescriptionHeading: "दवा की पर्ची", // DRAFT (12 Dec 2026)
+  photoNotSaved: "फ़ोटो सेव नहीं हुई। फ़ोन में जगह कम है।", // storage full; DRAFT (12 Dec 2026)
   loadDemoButton: "डेमो डेटा लोड कीजिए",
   noSpeechSupport: "बोलकर लिखने के लिए Google Chrome चाहिए। यह पेज Chrome में खोलिए।",
   whyWarning: "यह चेतावनी क्यों?", // red screen; DRAFT, for the team's review (29 Nov 2026)

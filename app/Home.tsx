@@ -20,6 +20,9 @@ import {
   loadNextVisit,
   saveNextVisit,
   clearNextVisit,
+  loadPrescriptions,
+  addPrescription,
+  removePrescription,
   loadCheckIns,
   loadWarnings,
   closeFinanceOffer,
@@ -38,8 +41,10 @@ import {
   todayKey,
   type DoctorNote,
   type NextVisit,
+  type Prescription,
   type Profile,
 } from "@/lib/storage";
+import { compressImage } from "@/lib/image";
 import {
   SILENCE_CHECKIN_MS,
   SILENCE_SHORT_MS,
@@ -224,6 +229,7 @@ export default function Home({
     setWeek(lastDays(all, loadWarnings()));
     setDoctorNotes(loadDoctorNotes());
     setNextVisit(loadNextVisit());
+    setPrescriptions(loadPrescriptions());
     const today = dayKey(new Date());
     const seen = new Set<string>();
     setTodayChips(
@@ -244,6 +250,9 @@ export default function Home({
 
   const [nextVisit, setNextVisit] = useState<NextVisit | null>(null); // the next hospital date she must not miss
   const [settingDate, setSettingDate] = useState(false); // the date picker is open
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]); // photos of the prescription / bill
+  const [viewRx, setViewRx] = useState<string | null>(null); // a photo opened full screen
+  const rxInput = useRef<HTMLInputElement | null>(null);
   const [doctorNotes, setDoctorNotes] = useState<DoctorNote[]>([]); // saved doctor instructions, for the Home card
   const [docNote, setDocNoteState] = useState<string | null>(null); // the one being recorded, waiting for हाँ / नहीं
   const docNoteRef = useRef<string | null>(null);
@@ -911,6 +920,31 @@ export default function Home({
     speak(visitReminderLine(nextVisit, profile.patientTerm, replyLang));
   };
 
+  // ---------- Prescription / bill photo: kept on this phone, never read (no OCR) ----------
+  const onPickPrescription = async (file: File | undefined) => {
+    if (!file) return;
+    cancelListening();
+    try {
+      const image = await compressImage(file);
+      if (addPrescription(image)) {
+        setPrescriptions(loadPrescriptions());
+        say({ hi: hi.missedDoseAck, en: enHints.missedDoseAck }, undefined, "ok"); // "ठीक है, मैंने लिख लिया।"
+      } else {
+        say({ hi: hiUi.photoNotSaved, en: ui.photoNotSaved }, undefined, "warn");
+      }
+    } catch {
+      say({ hi: hiUi.photoNotSaved, en: ui.photoNotSaved }, undefined, "warn");
+    } finally {
+      if (rxInput.current) rxInput.current.value = ""; // the same photo can be picked again
+    }
+  };
+
+  const deletePrescription = (id: string) => {
+    removePrescription(id);
+    setPrescriptions(loadPrescriptions());
+    setViewRx(null);
+  };
+
   // The warning, then "दोबारा सुनने के लिए ये बटन दबाएं" while the 🔊 button pulses.
   const [replayHint, setReplayHint] = useState(false);
   const speakWarning = (level: Level, reasons: WarningReason[]) => {
@@ -1407,6 +1441,72 @@ export default function Home({
                   ))}
                 </ul>
               </section>
+            ) : null}
+
+            {/* A photo of the prescription or pharmacy bill: the paper that never gets lost. Kept, never read. */}
+            <input
+              ref={rxInput}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => void onPickPrescription(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                cancelListening();
+                stopSpeaking();
+                rxInput.current?.click();
+              }}
+              className="press flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-base font-bold text-ink ring-1 ring-black/10"
+            >
+              <span aria-hidden="true">📸</span>
+              <HindiLine hi={hiUi.prescriptionButton} en={ui.prescriptionButton} hints={hints} />
+            </button>
+            {prescriptions.length > 0 ? (
+              <section className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5" data-prescriptions>
+                <h2 className="text-lg font-bold">
+                  <InlineLine hi={hiUi.prescriptionHeading} en={ui.prescriptionHeading} />
+                </h2>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {prescriptions.map((p) => (
+                    <div key={p.id} className="relative">
+                      <button type="button" onClick={() => setViewRx(p.image)} className="press block" aria-label={ui.prescriptionHeading}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.image} alt="" className="h-24 w-24 rounded-xl object-cover ring-1 ring-black/10" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deletePrescription(p.id)}
+                        aria-label="Delete photo"
+                        className="press absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm shadow ring-1 ring-black/15"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+            {viewRx ? (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3"
+                role="dialog"
+                aria-modal="true"
+                onClick={() => setViewRx(null)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={viewRx} alt={ui.prescriptionHeading} className="max-h-full max-w-full rounded-xl" />
+                <button
+                  type="button"
+                  onClick={() => setViewRx(null)}
+                  aria-label="Close"
+                  className="press absolute right-4 top-4 flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl"
+                >
+                  ✕
+                </button>
+              </div>
             ) : null}
         </>
 

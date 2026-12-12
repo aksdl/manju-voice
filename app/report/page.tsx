@@ -8,7 +8,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import qrcode from "qrcode-generator";
-import { clearQuestions, loadCheckIns, loadDoctorNotes, loadProfile, loadQuestions, loadWarnings, type Profile } from "@/lib/storage";
+import {
+  clearQuestions,
+  loadCheckIns,
+  loadDoctorNotes,
+  loadPrescriptions,
+  loadProfile,
+  loadQuestions,
+  loadWarnings,
+  type Prescription,
+  type Profile,
+} from "@/lib/storage";
 import { buildReport, reportText, type Report } from "@/lib/report";
 import { doctorLink, type SharePayload } from "@/lib/share";
 import { hiUi } from "@/lib/strings/hi";
@@ -18,7 +28,7 @@ import { InlineLine } from "../HindiLine";
 import ReportView from "../ReportView";
 
 export default function ReportPage() {
-  const [data, setData] = useState<{ profile: Profile | null; report: Report } | null>(null);
+  const [data, setData] = useState<{ profile: Profile | null; report: Report; prescriptions: Prescription[] } | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [doctorShare, setDoctorShare] = useState<{ link: string; qr: string } | null>(null);
 
@@ -26,6 +36,7 @@ export default function ReportPage() {
     setData({
       profile: loadProfile(),
       report: buildReport(loadCheckIns(), loadWarnings(), loadQuestions(), loadDoctorNotes()),
+      prescriptions: loadPrescriptions(), // on this page and its printout only — too big for the QR link
     });
 
   // localStorage only exists in the browser, so read it after the first render.
@@ -35,7 +46,7 @@ export default function ReportPage() {
   }, []);
 
   if (!data) return null;
-  const { profile, report } = data;
+  const { profile, report, prescriptions } = data;
   const patient = profile ? `${patientTermEn(profile.patientTerm)} (${profile.patientTerm})` : "—";
 
   const share = async () => {
@@ -249,6 +260,21 @@ export default function ReportPage() {
       ) : null}
 
       <ReportView report={report} patient={patient} profile={profile} onVisitDone={visitDone} />
+
+      {prescriptions.length > 0 ? (
+        // Photos of the prescription / pharmacy bill, as the family took them. Not read or interpreted.
+        <section lang="en" className="mx-auto mt-4 max-w-3xl px-4 print:mt-2 print:max-w-none print:break-inside-avoid print:px-0">
+          <div className="rounded-2xl bg-white p-4 ring-1 ring-black/10 print:rounded-none print:p-2 print:ring-gray-400">
+            <h2 className="font-bold">Prescription / pharmacy bill — photos taken by the family</h2>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {prescriptions.map((p) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={p.id} src={p.image} alt="Prescription photo" className="max-h-72 rounded-lg ring-1 ring-black/10 print:max-h-60" />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
