@@ -12,6 +12,7 @@
 //   The mic (Chrome) listens in the app language. Any failure → Hindi.
 
 import { ENGLISH, getReplyLang, HINDI, setReplyLang, translate, type ReplyLang } from "./lang";
+import { timingEnd, timingMark, timingStart } from "./timing";
 
 /** Something to say: a Hindi line, optionally with MANJU's own English for it. */
 export type Say = string | { hi: string; en?: string };
@@ -150,6 +151,7 @@ async function playSarvam(lines: string[], languageCode: ReplyLang, gen: number,
     currentAudio = audio;
     try {
       await audio.play();
+      if (i === 0) timingEnd("MANJU starts speaking (Sarvam voice)");
       return true;
     } catch {
       currentAudio = null;
@@ -184,6 +186,7 @@ async function browserSpeak(lines: string[], lang: string, gen: number, finish: 
     u.lang = lang;
     if (voice) u.voice = voice;
     u.rate = 0.9; // a little slower, easier to follow
+    if (i === 0) u.onstart = () => timingEnd("MANJU starts speaking (browser voice)");
     if (i === lines.length - 1) {
       u.onend = finish;
       u.onerror = finish;
@@ -311,18 +314,26 @@ export function speak(lines: Say | Say[], onDone?: () => void): void {
 /**
  * Prepare Sarvam's voice for lines that must play the instant they are needed (the red-screen
  * warnings), so there is no network wait then. Each group is what speak() would get in one call.
- * Runs quietly in the background, one after another; does nothing without the Sarvam key.
+ * Runs quietly in the background, in the order given, a few at a time (so the first lines are
+ * ready within seconds); does nothing without the Sarvam key.
  */
+const WARM_UP_AT_ONCE = 3;
+
 export async function warmUpVoices(groups: Say[][]): Promise<void> {
   if (!(await checkSarvam())) return;
   const to = getReplyLang();
-  for (const group of groups) {
-    if (getReplyLang() !== to) return; // language changed meanwhile: a new warm-up follows
-    const items = group.map((l): SayLine => (typeof l === "string" ? { hi: l } : l));
-    const lines = to === HINDI ? items.map((l) => l.hi) : await inAppLanguage(items, to);
-    if (!lines) continue;
-    for (const line of lines) if (line.length <= SARVAM_TTS_MAX_CHARS) await sarvamAudio(line, to);
-  }
+  let next = 0;
+  const worker = async () => {
+    while (next < groups.length) {
+      const group = groups[next++];
+      if (getReplyLang() !== to) return; // language changed meanwhile: a new warm-up follows
+      const items = group.map((l): SayLine => (typeof l === "string" ? { hi: l } : l));
+      const lines = to === HINDI ? items.map((l) => l.hi) : await inAppLanguage(items, to);
+      if (!lines) continue;
+      for (const line of lines) if (line.length <= SARVAM_TTS_MAX_CHARS) await sarvamAudio(line, to);
+    }
+  };
+  await Promise.all(Array.from({ length: WARM_UP_AT_ONCE }, worker));
 }
 
 /**
@@ -720,6 +731,7 @@ export function startListening(
     }
     finalText = tidy(f);
     interimText = tidy(i);
+    timingStart();
     handlers.onUpdate(finalText, interimText);
     armSilenceTimer(options.silenceMs ?? SILENCE_STOP_MS);
   };
@@ -733,6 +745,7 @@ export function startListening(
     ended = true;
     clearTimeout(silenceTimer);
     clearTimeout(hardTimer);
+    timingMark("mic closed (silence wait + Chrome)");
     const chromeText = tidy(`${finalText} ${interimText}`);
     const finishWith = (text: string, languageCode: string | null) => {
       if (!cancelled) handlers.onEnd({ text, error, hitTimeLimit, languageCode });
@@ -745,7 +758,9 @@ export function startListening(
     handlers.onTranscribing?.();
     void (async () => {
       const audio = await recorder.done();
+      timingMark(`recording ready (${audio ? Math.round(audio.size / 1024) + " KB" : "none"})`);
       const sarvam = audio ? await sarvamTranscript(audio, options.sttMode ?? "transcribe", options.detectLanguage, options.forceLanguage) : null;
+      timingMark("speech-to-text done (Sarvam)");
       // Sarvam's words when it heard something; otherwise Chrome's (also when Sarvam failed).
       if (sarvam && sarvam.text) finishWith(sarvam.text, sarvam.languageCode);
       else finishWith(chromeText, null);

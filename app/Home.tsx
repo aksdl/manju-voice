@@ -88,6 +88,7 @@ import {
   warningItems,
   type Line,
 } from "@/lib/checkin";
+import { timingMark } from "@/lib/timing";
 import type { SymptomName } from "@/lib/parser/types";
 import { ENGLISH, getReplyLang, HINDI, LANG_NAMES, prefetch, setReplyLang, useReplyLang, type ReplyLang } from "@/lib/lang";
 import { financeUi } from "@/lib/strings/finance";
@@ -305,14 +306,9 @@ export default function Home({
     const amber = { hi: hi.amberWarning, en: enHints.amberWarning };
     const callNow = { hi: hi.callNow, en: enHints.callNow };
     void warmUpVoices([
-      [fever, callNow],
-      [redFlag, callNow],
-      [fever, redFlag, callNow],
-      [amber],
-      [{ hi: hi.hearAgain, en: enHints.hearAgain }],
-      [{ hi: fill(hi.thanks, v), en: fill(enHints.thanks, vEn) }],
-      [{ hi: hi.whatIsWrong, en: enHints.whatIsWrong }],
-      // The spoken guide, and the readback pieces ("मैंने समझा:", each item, "सही है?"), so they play at once.
+      // In the order they are needed: the spoken guide (plays as Home opens), then what a check-in
+      // needs — the readback pieces ("मैंने समझा:", each item, "सही है?") and the thank-you — then the
+      // warnings, so they all play at once.
       [{ hi: hi.guideMic, en: enHints.guideMic }],
       [{ hi: hi.guideCall, en: enHints.guideCall }],
       [{ hi: hi.guideReport, en: enHints.guideReport }],
@@ -320,6 +316,13 @@ export default function Home({
       [{ hi: hi.guideAgain, en: enHints.guideAgain }],
       [{ hi: hi.guideStop, en: enHints.guideStop }],
       ...readbackWarmUp().map((l) => [l]),
+      [{ hi: fill(hi.thanks, v), en: fill(enHints.thanks, vEn) }],
+      [fever, callNow],
+      [redFlag, callNow],
+      [fever, redFlag, callNow],
+      [amber],
+      [{ hi: hi.hearAgain, en: enHints.hearAgain }],
+      [{ hi: hi.whatIsWrong, en: enHints.whatIsWrong }],
       [{ hi: hi.missedDoseAck, en: enHints.missedDoseAck }],
       [{ hi: hi.notHeard, en: enHints.notHeard }],
     ]);
@@ -661,7 +664,9 @@ export default function Home({
     setPhase("thinking");
     const before = purpose === "correction" ? draftRef.current : null;
     const previous = before ? { transcript: before.transcript, entry: before.entry } : undefined;
+    timingMark("understanding starts");
     const entry = await parseText(text, profile.patientTerm, previous);
+    timingMark(`understanding done (${entry.source})`);
 
     if (entry.patientDied) {
       // Death rule: nothing saved as a check-in, no more prompts. page.tsx shows only "मुझे बहुत दुख है।".
