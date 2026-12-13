@@ -12,6 +12,7 @@
 //   The mic (Chrome) listens in the app language. Any failure → Hindi.
 
 import { ENGLISH, getReplyLang, HINDI, setReplyLang, translate, type ReplyLang } from "./lang";
+import { keysOff } from "./keysOff";
 import { timingEnd, timingMark, timingStart } from "./timing";
 
 /** Something to say: a Hindi line, optionally with MANJU's own English for it. */
@@ -28,11 +29,14 @@ export const sarvamReady = () => sarvamOn;
 
 export function checkSarvam(): Promise<boolean> {
   if (!sarvamCheck) {
-    sarvamCheck = fetch("/api/health")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { sarvam?: boolean } | null) => (sarvamOn = d?.sarvam === true))
-      .catch(() => false)
-      .then((on) => {
+    // Demo switch "keys off on this phone" (lib/keysOff.ts): act as if the key were not set.
+    const fromServer: Promise<boolean> = keysOff()
+      ? Promise.resolve(false)
+      : fetch("/api/health")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: { sarvam?: boolean } | null) => (sarvamOn = d?.sarvam === true))
+          .catch(() => false);
+    sarvamCheck = fromServer.then((on) => {
         // No Sarvam (e.g. key removed): only Hindi and English work, so other languages go back to Hindi.
         const lang = getReplyLang();
         if (!on && lang !== HINDI && lang !== ENGLISH) setReplyLang(HINDI);

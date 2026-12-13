@@ -8,6 +8,7 @@
 // Without a Sarvam key the reply language never changes from Hindi.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { keysOff } from "./keysOff";
 
 export const REPLY_LANGS = ["hi-IN", "bn-IN", "od-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "mr-IN", "gu-IN", "pa-IN", "en-IN"] as const;
 export type ReplyLang = (typeof REPLY_LANGS)[number];
@@ -126,6 +127,7 @@ const RETRY_AFTER_MS = 60_000;
 export function translate(hi: string, to: ReplyLang): Promise<string | null> {
   const cached = cachedTranslation(hi, to);
   if (cached !== null) return Promise.resolve(cached);
+  if (keysOff()) return Promise.resolve(null); // demo switch "keys off on this phone": no Sarvam
   const key = keyOf(hi, to);
   if (Date.now() - (failedAt.get(key) ?? 0) < RETRY_AFTER_MS) return Promise.resolve(null);
   let p = inflight.get(key);

@@ -3,6 +3,7 @@
 
 import { fill, hi, readbackLabels } from "./strings/hi";
 import { enHints, enReadbackLabels, patientTermEn } from "./strings/en";
+import { keysOff } from "./keysOff";
 import { MAX_PARSE_CHARS, normalize, parseKeywords } from "./parser/keywords";
 import type { ParsedEntry, SymptomName } from "./parser/types";
 import type { Question } from "./followup";
@@ -41,7 +42,8 @@ export async function parseText(
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, patientTerm, previous }),
+        // noLlm: the demo switch "keys off on this phone" (lib/keysOff.ts) → built-in parser only.
+        body: JSON.stringify({ text, patientTerm, previous, noLlm: keysOff() }),
         signal: controller.signal,
       });
       if (res.ok) {

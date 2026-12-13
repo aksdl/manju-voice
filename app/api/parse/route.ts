@@ -17,7 +17,7 @@ function readPrevious(x: unknown): Previous | null {
 }
 
 export async function POST(req: Request) {
-  let body: { text?: unknown; patientTerm?: unknown; previous?: unknown };
+  let body: { text?: unknown; patientTerm?: unknown; previous?: unknown; noLlm?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -36,6 +36,8 @@ export async function POST(req: Request) {
   const previous = readPrevious(body.previous);
 
   const keyword = parseKeywords(text, { patientTerm });
+  // noLlm: the demo switch "keys off on this phone" — show the built-in parser even when a key is set.
+  if (body.noLlm === true) return Response.json(keyword);
   const llm = await parseWithLlm({ text, patientTerm, previous, keyword });
   return Response.json(llm ?? keyword);
 }
